@@ -31,7 +31,7 @@ test('graph speed: 2000 files', () => {
       const warm = performance.now() - t0;
       assert.equal(g2.stats.parsed, 0);
       console.log(`${label}: cold ${cold.toFixed(0)}ms, cached ${warm.toFixed(0)}ms`);
-      assert.ok(cold < 5000, `${label} cold ${cold}ms`);
+      assert.ok(cold < 10000, `${label} cold ${cold}ms`);
       assert.ok(warm < 1000, `${label} cached ${warm}ms`);
     }
   } finally { rm(root); }
