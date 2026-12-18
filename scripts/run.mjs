@@ -91,7 +91,7 @@ export async function runSpec(root, { mode = 'check', targets, timeoutMs = 15000
   const { bad, rawGating, ...out } = res;
   if (unchecked.length) {
     if (out.regressions.length) return { status: 'FAILED', ...out, warnings: [...out.warnings, ...unchecked.map((u) => `not checked: ${u}`)] };
-    return empty('NOT_CHECKED', `playwright failed for ${unchecked.join(', ')}: ${tail}`);
+    return empty('NOT_CHECKED', first.code === 0 ? `no results for ${unchecked.join(', ')}` : `playwright failed for ${unchecked.join(', ')}: ${tail}`);
   }
   if (!targets && first.code !== 0 && !rawGating) return empty('NOT_CHECKED', `playwright failed: ${tail}`);
   return { status: out.regressions.length ? 'FAILED' : 'PASSED', ...out };
@@ -105,7 +105,7 @@ export function formatDelta(result, attempt, max) {
   return lines.join('\n');
 }
 
-function summarize(res, mode, scopeLines = []) {
+export function summarize(res, mode, scopeLines = []) {
   const lines = res.summary.map((x) => `${mode === 'update' ? 'locked' : 'checked'} ${x.controls} controls (${x.effects} with effects) on ${x.route}@${x.state}`).slice(0, 10);
   for (const c of res.candidates.slice(0, 10)) lines.push(`candidate ${c.kind} "${c.name}" ${JSON.stringify(c.locator)}`);
   lines.push(...res.warnings.slice(0, 5), ...scopeLines);
@@ -134,7 +134,9 @@ async function main() {
   let a;
   try { a = parseArgs(process.argv.slice(2)); } catch (e) { console.error(`${e.message}\n${usage}`); return 2; }
   const root = path.resolve(a.root ?? process.cwd());
-  if (a['clear-run'] && !a.mode) { clearRuns(root, a['clear-run']); console.log(`Cartographer: cleared run ${a['clear-run']}`); return 0; }
+  const targeted = a.targets || a['targets-file'] || a['from-run'] || a.files.length;
+  if (a['clear-run'] && !a.mode && !targeted) { clearRuns(root, a['clear-run']); console.log(`Cartographer: cleared run ${a['clear-run']}`); return 0; }
+  if (!a.mode && a['clear-run']) { console.error(usage); return 2; }
   const mode = a.mode ?? 'check';
   if (mode !== 'check' && mode !== 'update') { console.error(usage); return 2; }
 
@@ -142,7 +144,7 @@ async function main() {
   let scopeLines = [];
   try {
     if (a.targets) targets = JSON.parse(a.targets);
-    else if (a['targets-file']) targets = JSON.parse(fs.readFileSync(path.resolve(a['targets-file']), 'utf8'));
+    else if (a['targets-file']) targets = JSON.parse(fs.readFileSync(path.resolve(root, a['targets-file']), 'utf8'));
   } catch (e) { console.error(`bad targets: ${e.message}`); return 2; }
   if (a['from-run'] || a.files.length) {
     const files = new Set(a.files.map((p) => toRel(root, path.resolve(root, p))).filter(Boolean));
@@ -158,6 +160,7 @@ async function main() {
     if (!targets.length) {
       for (const l of scopeLines) console.log(l);
       if (key) clearRuns(root, key);
+      if (a.missingOnly && mode === 'update' && scope.targets.length) { console.log('Cartographer: nothing to capture (all contracts exist)'); return 0; }
       return nothing(scope.targets.length ? 'no contracts yet' : 'no route reached by the edited files');
     }
   }

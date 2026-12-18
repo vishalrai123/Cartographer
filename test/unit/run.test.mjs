@@ -6,7 +6,7 @@ import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { fileURLToPath } from 'node:url';
-import { runSpec, formatDelta } from '../../scripts/run.mjs';
+import { runSpec, formatDelta, summarize } from '../../scripts/run.mjs';
 import { setup } from '../../scripts/setup.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -221,4 +221,64 @@ test('CLI --files works through PowerShell', { skip: process.platform !== 'win32
   const r = spawnSync('powershell', ['-NoProfile', '-Command', `& ${q(process.execPath)} ${q(RUN)} --root ${q(root)} --files src/x.js ${q(path.join(root, 'src', 'x.js'))}`], { encoding: 'utf8', timeout: 60000 });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /no contracts yet/);
+});
+
+// ---- round 2 ----
+test('summarize: pages capped at 10, candidates and warnings kept after', () => {
+  const summary = Array.from({ length: 12 }, (_, i) => ({ route: `/r${i}`, state: 'default', controls: 2, effects: 1 }));
+  const candidates = Array.from({ length: 11 }, (_, i) => ({ kind: 'tab', name: `T${i}`, locator: { role: 'tab', name: `T${i}` } }));
+  const out = summarize({ summary, candidates, warnings: ['w1', 'w2', 'w3', 'w4', 'w5', 'w6'] }, 'update', ['unmapped UI file: a.js']).split('\n');
+  assert.equal(out.filter((l) => l.startsWith('locked')).length, 10);
+  assert.equal(out.filter((l) => l.startsWith('candidate')).length, 10);
+  assert.equal(out.find((l) => l.startsWith('candidate')), 'candidate tab "T0" {"role":"tab","name":"T0"}');
+  assert.deepEqual(out.slice(-6), ['w1', 'w2', 'w3', 'w4', 'w5', 'unmapped UI file: a.js']);
+});
+
+test('formatDelta last line', () => {
+  assert.equal(formatDelta({ regressions: [], warnings: [] }, 1, 3).split('\n').pop(), 'If a change is intended, ask the user before adding it to .cartographer/allow.json.');
+});
+
+test('exit 0 with missing results says "no results for"', async () => {
+  const res = await runSpec(tmp(), { targets: T2, spawnFn: two([{ route: '/a' }], 0) });
+  assert.equal(res.reason, 'no results for /b@default');
+});
+
+test('CLI relative --targets-file resolves against --root, not cwd', () => {
+  const root = cliProject();
+  fs.writeFileSync(path.join(root, 't.json'), '[]');
+  const r = spawnSync(process.execPath, [RUN, '--root', root, '--targets-file', 't.json'], { encoding: 'utf8', cwd: os.tmpdir() });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /nothing to check \(no targets\)/);
+});
+
+test('CLI --missing-only with all contracts present', () => {
+  const root = cliProject();
+  fs.mkdirSync(path.join(root, 'tests', 'cartographer', 'contracts'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'tests', 'cartographer', 'contracts', 'x@default.json'), JSON.stringify({ route: '/x', state: 'default' }));
+  const r = cli(['--root', root, '--mode', 'update', '--missing-only', '--files', 'src/x.js']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(r.stdout.trim(), 'Cartographer: nothing to capture (all contracts exist)');
+});
+
+test('CLI standalone --clear-run rejects target flags without --mode', () => {
+  const r = cli(['--root', cliProject(), '--clear-run', 'main', '--files', 'src/x.js']);
+  assert.equal(r.status, 2);
+});
+
+test('CLI --from-run + --files union', () => {
+  const root = cliProject();
+  fs.mkdirSync(path.join(root, '.cartographer'));
+  fs.writeFileSync(path.join(root, '.cartographer', 'run-main.json'), JSON.stringify({ files: ['README.md'] }));
+  // README alone reaches no route; the --files entry adds src/x.js, which does (contract missing).
+  const r = cli(['--root', root, '--from-run', 'main', '--files', 'src/x.js']);
+  assert.match(r.stdout, /no contracts yet/);
+});
+
+test('CLI --mode check --clear-run keeps the run when the check does not pass', () => {
+  const root = cliProject();
+  fs.mkdirSync(path.join(root, '.cartographer'));
+  fs.writeFileSync(path.join(root, '.cartographer', 'run-main.json'), JSON.stringify({ files: [] }));
+  const r = cli(['--root', root, '--mode', 'check', '--targets', '[{"route":"/x","state":"default"}]', '--clear-run', 'main']);
+  assert.equal(r.status, 2, r.stdout + r.stderr); // baseUrl unreachable -> not checked
+  assert.ok(fs.existsSync(path.join(root, '.cartographer', 'run-main.json')));
 });
