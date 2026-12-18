@@ -122,3 +122,69 @@ test('CLI prints JSON; config error exits 1', () => {
     assert.ok(JSON.parse(bad.stdout).error);
   } finally { rm(root); }
 });
+
+function mkProject(name, files) {
+  const dir = path.join(TMP, name);
+  rm(dir);
+  for (const [f, c] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+    fs.writeFileSync(path.join(dir, f), c);
+  }
+  return dir;
+}
+
+for (const [label, opts] of MODES) {
+  test(`resolver fallbacks and cache invalidation (${label})`, () => {
+    const root = mkProject(`scope-resolve-${label.replace(' ', '-')}`, {
+      'tsconfig.json': '{"compilerOptions":{"module":"esnext","paths":{"@/*":["./src/*"]}}}',
+      'src/main.ts': "import '@/c'; import '@/s.css'; import '@/V.vue'; import { X } from './x.js'; import { Y } from './y.js';",
+      'src/c/index.ts': 'export {};', 'src/s.css': 'a{}', 'src/V.vue': '<script></script>',
+      'src/x.ts': 'export const X = 1;', 'src/y.tsx': 'export const Y = 1;',
+    });
+    try {
+      const g = buildGraph(root, opts);
+      for (const dep of ['src/c/index.ts', 'src/s.css', 'src/V.vue', 'src/x.ts', 'src/y.tsx']) {
+        assert.ok(g.importers.get(dep)?.has('src/main.ts'), `${label}: ${dep}`);
+      }
+      fs.writeFileSync(path.join(root, 'src/x.ts'), "import './s.css';");
+      fs.utimesSync(path.join(root, 'src/x.ts'), new Date(), new Date(Date.now() + 5000));
+      const g2 = buildGraph(root, opts);
+      assert.equal(g2.stats.parsed, 1);
+      assert.ok(g2.importers.get('src/s.css').has('src/x.ts'));
+    } finally { rm(root); }
+  });
+}
+
+test('unmapped UI: targets are union of contracts and mapped targets', () => {
+  const root = copyFixture('scope-union');
+  try {
+    const dir = path.join(root, 'tests/cartographer/contracts');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'a.json'), JSON.stringify({ route: '/pricing', state: 'default' }));
+    const s = computeScope(root, ['src/orphan.css', 'src/components/Chart.tsx'], loadConfig(root), { ts: null });
+    assert.deepEqual(s.targets.map((t) => `${t.route}@${t.state}`).sort(), ['/dash@default', '/pricing@default']);
+    assert.deepEqual(s.missingContracts, [{ route: '/dash', state: 'default' }]);
+  } finally { rm(root); }
+});
+
+test('intercepting routes are skipped; app/ wins over src/app/', () => {
+  const page = 'export default () => null;';
+  const root = mkProject('scope-routes', {
+    'cartographer.config.json': '{}',
+    'app/page.tsx': page, 'app/(.)photo/page.tsx': page, 'app/feed/(..)(..)x/page.tsx': page,
+    'src/app/ignored/page.tsx': page,
+  });
+  try {
+    assert.deepEqual(listRoutes(root, loadConfig(root)).routes, ['/']);
+  } finally { rm(root); }
+});
+
+test('CLI runs with a lowercased drive letter on win32', { skip: process.platform !== 'win32' }, () => {
+  const cli = path.join(here, '..', '..', 'scripts', 'scope.mjs');
+  const lower = cli[0].toLowerCase() + cli.slice(1);
+  const root = copyFixture('scope-cli-lower');
+  try {
+    const r = spawnSync(process.execPath, [lower, '--root', root, '--list-routes']);
+    assert.deepEqual(JSON.parse(r.stdout).routes, ['/', '/blog/hello', '/dash', '/pricing']);
+  } finally { rm(root); }
+});

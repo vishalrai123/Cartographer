@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { loadConfig, toRel, isUiFile } from './lib/config.mjs';
 import { buildGraph } from './lib/graph.mjs';
 import { collectRoutes, listRoutes } from './lib/routes.mjs';
@@ -37,12 +37,9 @@ export function computeScope(root, relFiles, config, opts = {}) {
   }
 
   const contracts = readContracts(root, config);
-  let targets;
-  if (unmappedUi.length) targets = contracts;
-  else {
-    targets = [...routes].sort().flatMap((route) =>
-      ['default', ...(config.states?.[route] ?? []).map((s) => s.name)].map((state) => ({ route, state })));
-  }
+  const mapped = [...routes].sort().flatMap((route) =>
+    ['default', ...(config.states?.[route] ?? []).map((s) => s.name)].map((state) => ({ route, state })));
+  const targets = unmappedUi.length ? [...new Map([...contracts, ...mapped].map((t) => [`${t.route}\0${t.state}`, t])).values()] : mapped;
   const have = new Set(contracts.map((c) => `${c.route}\0${c.state}`));
   return {
     targets,
@@ -71,4 +68,11 @@ function main(argv) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) main(process.argv.slice(2));
+function isMain() {
+  try {
+    const norm = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
+    return norm(fs.realpathSync(process.argv[1])) === norm(fs.realpathSync(fileURLToPath(import.meta.url)));
+  } catch { return false; }
+}
+
+if (isMain()) main(process.argv.slice(2));

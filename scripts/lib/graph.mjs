@@ -88,15 +88,18 @@ export function buildGraph(root, opts = {}) {
         tsOptions = { ...parsed.options, allowJs: true };
       }
     }
+    if (!tsOptions.moduleResolution || tsOptions.moduleResolution === ts.ModuleResolutionKind.Classic) {
+      tsOptions.moduleResolution = ts.ModuleResolutionKind.Bundler ?? ts.ModuleResolutionKind.Node10;
+    }
     moduleCache = ts.createModuleResolutionCache(root, (s) => s, tsOptions);
-  } else if (cfgFile) pathOpts = readPathOptions(cfgFile);
+  }
+  if (cfgFile) pathOpts = readPathOptions(cfgFile); // also the fallback when ts resolves nothing (aliased .css/.vue)
 
   const tryPath = (base) => {
     if (fileSet.has(base)) return base;
-    const alt = base.replace(/\.(m?js|jsx)$/, (m, e) => ({ js: '.ts', mjs: '.mts', jsx: '.tsx' })[e]);
-    for (const b of alt === base ? [base] : [base, alt]) {
-      for (const e of RESOLVE_EXTS) if (fileSet.has(b + e)) return b + e;
-    }
+    for (const e of RESOLVE_EXTS) if (fileSet.has(base + e)) return base + e;
+    const stem = base.replace(/\.(m?js|jsx)$/, ''); // TS-style './x.js' -> x.ts / x.tsx
+    if (stem !== base) for (const e of RESOLVE_EXTS) if (fileSet.has(stem + e)) return stem + e;
     for (const e of RESOLVE_EXTS) if (fileSet.has(`${base}/index${e}`)) return `${base}/index${e}`;
     return null;
   };
@@ -110,7 +113,8 @@ export function buildGraph(root, opts = {}) {
     }
     if (ts) {
       const r = ts.resolveModuleName(spec, path.join(root, from), tsOptions, ts.sys, moduleCache).resolvedModule;
-      return r && !r.isExternalLibraryImport && !r.resolvedFileName.endsWith('.d.ts') ? absToRel(r.resolvedFileName) : null;
+      const hit = r && !r.isExternalLibraryImport && !r.resolvedFileName.endsWith('.d.ts') ? absToRel(r.resolvedFileName) : null;
+      if (hit) return hit;
     }
     const cands = [];
     for (const [pat, targets] of Object.entries(pathOpts.paths ?? {})) {

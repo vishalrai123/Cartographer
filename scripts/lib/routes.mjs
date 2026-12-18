@@ -10,7 +10,7 @@ export function collectRoutes(root, config) {
   const warnings = [];
   const add = (file, urls) => entries.set(file, [...new Set([...(entries.get(file) ?? []), ...urls])]);
 
-  const appDir = ['src/app', 'app'].find((d) => fs.existsSync(path.join(root, d)) && fs.statSync(path.join(root, d)).isDirectory());
+  const appDir = ['app', 'src/app'].find((d) => fs.existsSync(path.join(root, d)) && fs.statSync(path.join(root, d)).isDirectory());
   if (appDir) {
     const pages = [], layouts = []; // dir: relative to appDir ('' = root)
     const stack = [''];
@@ -24,7 +24,7 @@ export function collectRoutes(root, config) {
     }
     for (const p of pages) {
       const segs = p.dir ? p.dir.split('/') : [];
-      if (segs[0] === 'api') continue;
+      if (segs[0] === 'api' || segs.some((s) => /^\(\.{1,3}\)/.test(s))) continue; // api and intercepting routes are not routes
       const out = [];
       let ok = true;
       for (const s of segs) {
