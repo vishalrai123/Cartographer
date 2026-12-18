@@ -9,7 +9,9 @@ Cartographer maps every control on your web UI (buttons, links, inputs, tabs, me
 /plugin install cartographer@cartographer
 ```
 
-One-step form (Claude Code ≥ 2.1.275): `/plugin install cartographer --marketplace vishalrai123/Cartographer`
+One-step form, suggested by `claude plugin validate` (Claude Code ≥ 2.1.275): `/plugin install cartographer --marketplace vishalrai123/Cartographer`
+
+Requires Node ≥ 20.
 
 ## Quick start
 
@@ -23,18 +25,28 @@ One-step form (Claude Code ≥ 2.1.275): `/plugin install cartographer --marketp
 ## What gets committed
 
 - `cartographer.config.json`, `playwright.cartographer.config.mjs`
-- `tests/cartographer/` — engine, `contracts/<slug>.json`, `*.aria.yml`, `*.har`
+- `<testDir>/` (default `tests/cartographer/`) — engine, `contracts/<slug>.json`, `*.aria.yml`, `*.har`
 
 `.cartographer/` is run state and is gitignored.
 
 ## CI
 
-`setup.mjs` prints this snippet; adjust to your project:
+`setup.mjs` prints this job; adjust to your project:
 
 ```yaml
-- run: npx playwright install --with-deps chromium
-- run: npx playwright test -c playwright.cartographer.config.mjs
+jobs:
+  cartographer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test -c playwright.cartographer.config.mjs
 ```
+
+If the app is down and no `devCommand` is set, the gate reports "not checked" and never blocks.
 
 ## Config reference (`cartographer.config.json`)
 
@@ -44,7 +56,7 @@ One-step form (Claude Code ≥ 2.1.275): `/plugin install cartographer --marketp
 | `devCommand` | `null` | Command to start the dev server if it is down |
 | `env` | `{}` | Env vars for the dev command |
 | `viewports` | desktop 1280×800, mobile 390×844 | Viewports captured |
-| `data` | `"har"` | `har` replay recorded API, `demo` demo data, `live` real backend |
+| `data` | `"har"` | `har` replays recorded API; `demo` means the app runs its own demo/seed mode via `env` (nothing is recorded); `live` uses the real backend |
 | `apiHosts` | `[]` | Extra hosts treated as API |
 | `aria` | `"warn"` | `warn` or `gate` on ARIA diffs |
 | `auth.storageState` | none | Playwright storage state file for logged-in pages |
@@ -52,7 +64,7 @@ One-step form (Claude Code ≥ 2.1.275): `/plugin install cartographer --marketp
 | `effects.deny` | `delete\|remove\|pay\|purchase\|logout\|log out\|sign out` | Controls never clicked when `safeOnly` |
 | `effects.safeOnly` | `false` | Skip probing denied controls |
 | `timeouts.settle` / `trial` / `gate` | `10000` / `1500` / `150000` ms | Network settle cap, click probe, hook check |
-| `pages` | `[]` | Routes to map |
+| `pages` | `[]` | Routes to map (only these are re-captured) |
 | `states` | `{}` | Extra states per route: `{route: [{name, steps}]}`; steps `{click}`, `{fill:{locator,value}}`, `{press}`, `{hover}` with `{role,name}`, `{testId}`, `{id}` or `{css}` |
 | `routes` | `{}` | Source file → URL(s), for non-Next.js apps |
 | `samples` | `{}` | Values for dynamic segments, e.g. `{"slug": "hello"}` |
@@ -77,10 +89,18 @@ One-step form (Claude Code ≥ 2.1.275): `/plugin install cartographer --marketp
 
 ## Re-baselining by hand
 
-When a change is intentional:
+When a change is intentional (only routes in `pages` are re-captured):
+
+bash:
 
 ```
-CARTOGRAPHER_UPDATE=1 npx playwright test -c playwright.cartographer.config.mjs --grep "<route>"
+CARTOGRAPHER_UPDATE=1 npx playwright test -c playwright.cartographer.config.mjs --grep "<route>@"
+```
+
+PowerShell:
+
+```
+$env:CARTOGRAPHER_UPDATE='1'; npx playwright test -c playwright.cartographer.config.mjs --grep "<route>@"
 ```
 
 ## Limits (v0.1)

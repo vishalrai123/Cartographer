@@ -6,15 +6,18 @@ argument-hint: "[route…]"
 
 # Cartographer: map
 
-Capture every control of chosen routes into contracts under `tests/cartographer/`.
+Capture every control of chosen routes into contracts under `<testDir>` (default `tests/cartographer/`). Run all commands with the Bash tool.
 
 1. **Root.** Use the directory with `package.json` nearest the cwd. Call it `<root>`.
 2. **Setup.** Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/setup.mjs" --root "<root>"`. It prints JSON `{ created, updated, playwrightInstalled, notes }`.
 3. **Playwright.** If `playwrightInstalled` is false, ask the user before running `npm i -D @playwright/test` and `npx playwright install chromium` in `<root>`.
 4. **Config.** If `created` includes `cartographer.config.json`, show `baseUrl`, `devCommand` and `data` (`har`|`demo`|`live`) in one short message and apply the user's corrections to the file.
-5. **Routes.** Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/scope.mjs" --root "<root>" --list-routes`. Use the routes given as arguments; otherwise ask which (default all, at most 10). Write them to `pages` in `cartographer.config.json`. For each dynamic route (`/blog/[slug]`) ask for a sample value and write it to `samples`. If the list is empty, ask for URLs and write them to `routes` (`{ "src/file.tsx": "/url" }`).
+5. **Routes.** Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/scope.mjs" --root "<root>" --list-routes`.
+   - Dynamic routes without a sample are omitted and named in `warnings` (`no sample for [x]`). For each, ask the user for a value, write it to `samples.x`, and re-run `--list-routes`.
+   - If the list is empty (not Next.js App Router), ask for the page URLs and the entry file of each. Write `routes` (`{ "<file>": "<url>" }`) and `pages` (the URLs).
+   - Otherwise use the routes given as arguments, else ask which (default all, at most 10), and write them to `pages`.
 6. **Capture.** Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/run.mjs" --root "<root>" --mode update`.
-7. **States.** The summary lists `candidates` (tabs, menus, dialogs). Propose them in one message. Write accepted ones to `states` as `{ "<route>": [{ "name": "...", "steps": [...] }] }`; step forms: `{click: L}`, `{fill: {locator: L, value}}`, `{press: key}`, `{hover: L}` with `L` = `{role,name}` | `{testId}` | `{id}` | `{css}`. Re-run step 6.
-8. **Report.** Show the run summary and the GitHub Actions snippet from setup `notes`. Remind the user to commit `cartographer.config.json`, `playwright.cartographer.config.mjs` and `tests/cartographer/`.
+7. **States.** Read `candidates[]` (`kind`, `name`, `locator`) from `.cartographer/results/*.json`, or the `candidate <kind> "<name>" <locator JSON>` lines of the summary. Propose them in one message. Write accepted ones to `config.states[route]` as `{ "name": "...", "steps": [{ "click": <locator> }] }`. Write `[{"route": "...", "state": "..."}]` for them to `<root>/.cartographer/targets.json` with the Write tool, then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/run.mjs" --root "<root>" --mode update --targets-file .cartographer/targets.json`.
+8. **Report.** Show the run summary and the GitHub Actions job from setup `notes`. Remind the user to commit `cartographer.config.json`, `playwright.cartographer.config.mjs` and `<testDir>/`.
 
-Exit code 2 from `run.mjs` means the app was not reachable: ask the user to start the dev server or set `devCommand`.
+Exit codes of `run.mjs`: 0 pass or nothing to check, 1 regressions, 2 not checked. On 2, read the printed reason (Playwright missing, app unreachable, timeout, Playwright failure), ask the user to fix it (start the dev server or set `devCommand`), and never report it as success.

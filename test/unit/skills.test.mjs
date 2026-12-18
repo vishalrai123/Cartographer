@@ -17,7 +17,7 @@ for (const name of ['map', 'guard']) {
     assert.ok(desc && desc.length < 1024 && /^"?Use when/.test(desc), 'description says when to use');
     assert.ok(!/^triggers:/m.test(fm), 'no triggers key');
     // every script.mjs + --flag on the same line must exist in that script's source
-    for (const [cmd, script] of body.matchAll(/scripts\/(\w+)\.mjs[^`]*/g).map((x) => [x[0], x[1]])) {
+    for (const [cmd, script] of [...body.matchAll(/scripts\/(\w+)\.mjs[^`]*/g)].map((x) => [x[0], x[1]])) {
       const src = fs.readFileSync(path.join(root, 'scripts', `${script}.mjs`), 'utf8');
       for (const [flag] of cmd.matchAll(/--[a-z][a-z-]*/g)) {
         const k = flag.slice(2); // parseArgs options are declared without dashes
