@@ -1,0 +1,4 @@
+{
+  // path alias
+  "compilerOptions": { "jsx": "preserve", "paths": { "@/*": ["./src/*"] }, },
+}

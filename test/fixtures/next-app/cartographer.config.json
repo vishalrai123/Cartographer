@@ -1,0 +1,4 @@
+{
+  "samples": { "slug": "hello" },
+  "states": { "/": [{ "name": "holdings", "steps": [] }] }
+}
