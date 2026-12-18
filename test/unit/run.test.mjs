@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import { spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { runSpec, formatDelta } from '../../scripts/run.mjs';
@@ -37,7 +39,8 @@ test('targets env round-trips special characters', async () => {
   let env;
   const res = await runSpec(root, { targets, spawnFn: stub((c, o) => { env = o.env; setImmediate(() => c.emit('close', 0)); }) });
   assert.deepEqual(JSON.parse(env.CARTOGRAPHER_TARGETS), targets);
-  assert.equal(res.status, 'PASSED');
+  assert.equal(res.status, 'NOT_CHECKED'); // exit 0 but the target produced no result
+  assert.match(res.reason, /\/blog\/\[slug\] \(x\)@default/);
 });
 
 test('allow filtering, non-gating warnings', async () => {
@@ -55,12 +58,35 @@ test('allow filtering, non-gating warnings', async () => {
   assert.match(res.warnings[0], /ARIA_DIFF "Soft" — x/);
 });
 
-test('allowed-only regressions pass even when playwright exits 1', async () => {
+const T2 = [{ route: '/a', state: 'default' }, { route: '/b', state: 'default' }];
+function allowTmp() {
   const root = tmp();
   fs.mkdirSync(path.join(root, '.cartographer'));
   fs.writeFileSync(path.join(root, '.cartographer', 'allow.json'), JSON.stringify([{ control: 'c1', change: 'changed' }]));
-  const res = await runSpec(root, { spawnFn: stub((c, o) => { writeResult(o, 'a', { regressions: [reg({ reason: 'HIDDEN' })] }); setImmediate(() => c.emit('close', 1)); }) });
+  return root;
+}
+const two = (rs, code = 1) => stub((c, o) => { rs.forEach((r, k) => writeResult(o, 'r' + k, r)); setImmediate(() => c.emit('close', code)); });
+
+test('allowed-only results for all targets + exit 1 -> PASSED', async () => {
+  const res = await runSpec(allowTmp(), { targets: T2, spawnFn: two([{ route: '/a', regressions: [reg({ reason: 'HIDDEN' })] }, { route: '/b' }]) });
   assert.equal(res.status, 'PASSED');
+});
+
+test('1 of 2 targets clean + exit 1 -> NOT_CHECKED naming the missing one', async () => {
+  const res = await runSpec(tmp(), { targets: T2, spawnFn: two([{ route: '/a' }]) });
+  assert.equal(res.status, 'NOT_CHECKED');
+  assert.match(res.reason, /^playwright failed for \/b@default/);
+});
+
+test('1 of 2 with a gating regression -> FAILED with not-checked warning', async () => {
+  const res = await runSpec(tmp(), { targets: T2, spawnFn: two([{ route: '/a', regressions: [reg({ route: '/a' })] }]) });
+  assert.equal(res.status, 'FAILED');
+  assert.ok(res.warnings.includes('not checked: /b@default'));
+});
+
+test('unreadable results file counts as unchecked', async () => {
+  const res = await runSpec(tmp(), { spawnFn: stub((c, o) => { fs.mkdirSync(o.env.CARTOGRAPHER_RESULTS_DIR, { recursive: true }); fs.writeFileSync(path.join(o.env.CARTOGRAPHER_RESULTS_DIR, 'x.json'), '{'); setImmediate(() => c.emit('close', 0)); }) });
+  assert.equal(res.status, 'NOT_CHECKED');
 });
 
 test('playwright failure with no results is NOT_CHECKED', async () => {
@@ -88,12 +114,12 @@ test('unreachable baseUrl without devCommand is NOT_CHECKED fast', async () => {
 });
 
 test('missing Playwright is NOT_CHECKED', async () => {
-  const root = path.join(path.parse(repo).root, 'cartographer-no-pw-' + process.pid);
-  fs.mkdirSync(root, { recursive: true });
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cartographer-no-pw-'));
   try {
     fs.writeFileSync(path.join(root, 'cartographer.config.json'), '{"devCommand":"x"}');
     fs.writeFileSync(path.join(root, 'package.json'), '{}');
     const res = await runSpec(root, { spawnFn: stub() });
+    assert.equal(res.status, 'NOT_CHECKED');
     assert.equal(res.reason, 'Playwright is not installed in this project; run /cartographer:map');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
@@ -130,4 +156,69 @@ test('setup: vite port', () => {
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ devDependencies: { vite: '6' } }));
   setup(root);
   assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'cartographer.config.json'), 'utf8')).baseUrl, 'http://localhost:5173');
+});
+
+// ---- CLI ----
+const RUN = path.join(repo, 'scripts', 'run.mjs');
+function cliProject() {
+  const root = path.join(TMP, `with space ${process.pid}-${n++}`);
+  fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'src', 'x.js'), '');
+  fs.writeFileSync(path.join(root, 'package.json'), '{}');
+  fs.writeFileSync(path.join(root, 'cartographer.config.json'), JSON.stringify({ baseUrl: 'http://127.0.0.1:1', routes: { 'src/x.js': ['/x'] } }));
+  return root;
+}
+const cli = (args) => spawnSync(process.execPath, [RUN, ...args], { encoding: 'utf8', timeout: 30000 });
+
+test('CLI --files: no contracts -> nothing to check; update --missing-only reaches the runner', () => {
+  const root = cliProject();
+  const a = cli(['--root', root, '--files', 'src/x.js', path.join(root, 'src', 'x.js')]);
+  assert.equal(a.status, 0, a.stdout + a.stderr);
+  assert.match(a.stdout, /nothing to check \(no contracts yet\)/);
+  const b = cli(['--root', root, '--mode', 'update', '--missing-only', '--files', 'src/x.js']);
+  assert.equal(b.status, 2, b.stdout + b.stderr);
+  assert.match(b.stdout, /^Cartographer: not checked \(.+\)/);
+});
+
+test('CLI --files with an unrelated file reaches no route', () => {
+  const root = cliProject();
+  const r = cli(['--root', root, '--files', 'README.md']);
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /nothing to check \(no route reached/);
+});
+
+test('CLI --targets-file [] and --from-run without edits', () => {
+  const root = cliProject();
+  fs.writeFileSync(path.join(root, 't.json'), '[]');
+  assert.match(cli(['--root', root, '--targets-file', path.join(root, 't.json')]).stdout, /nothing to check/);
+  const r = cli(['--root', root, '--from-run', 'all']);
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout.trim(), 'Cartographer: nothing to check (no edits recorded)');
+});
+
+test('CLI --from-run all unions runs; --clear-run standalone clears', () => {
+  const root = cliProject();
+  fs.mkdirSync(path.join(root, '.cartographer'));
+  fs.writeFileSync(path.join(root, '.cartographer', 'run-main.json'), JSON.stringify({ files: ['src/x.js'] }));
+  fs.writeFileSync(path.join(root, '.cartographer', 'run-a1.json'), JSON.stringify({ files: [] }));
+  assert.match(cli(['--root', root, '--from-run', 'all']).stdout, /no contracts yet/); // run files were read
+  assert.equal(fs.existsSync(path.join(root, '.cartographer', 'run-main.json')), false); // cleared when nothing to check
+  fs.writeFileSync(path.join(root, '.cartographer', 'run-main.json'), JSON.stringify({ files: [] }));
+  const c = cli(['--root', root, '--clear-run', 'all']);
+  assert.equal(c.status, 0);
+  assert.equal(c.stdout.trim(), 'Cartographer: cleared run all');
+  assert.equal(fs.existsSync(path.join(root, '.cartographer', 'run-main.json')), false);
+});
+
+test('CLI rejects a bad --mode', () => {
+  const r = cli(['--root', cliProject(), '--mode', 'nope']);
+  assert.equal(r.status, 2);
+});
+
+test('CLI --files works through PowerShell', { skip: process.platform !== 'win32' }, () => {
+  const root = cliProject();
+  const q = (x) => `'${x.replace(/'/g, "''")}'`;
+  const r = spawnSync('powershell', ['-NoProfile', '-Command', `& ${q(process.execPath)} ${q(RUN)} --root ${q(root)} --files src/x.js ${q(path.join(root, 'src', 'x.js'))}`], { encoding: 'utf8', timeout: 60000 });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /no contracts yet/);
 });

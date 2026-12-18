@@ -56,7 +56,7 @@ export function setup(root, { baseUrl, devCommand } = {}) {
 
   const gi = path.join(root, '.gitignore');
   const cur = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8') : '';
-  if (!cur.split(/\r?\n/).some((l) => l.trim() === '.cartographer/')) {
+  if (!cur.split(/\r?\n/).some((l) => ['.cartographer', '.cartographer/'].includes(l.trim()))) {
     fs.writeFileSync(gi, cur + (cur && !cur.endsWith('\n') ? '\n' : '') + '.cartographer/\n');
     (cur ? updated : created).push('.gitignore');
   }

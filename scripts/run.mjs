@@ -3,7 +3,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { spawn, spawnSync } from 'node:child_process';
 import { isMain } from './lib/main.mjs';
-import { loadConfig } from './lib/config.mjs';
+import { loadConfig, toRel } from './lib/config.mjs';
 import { readAllow, readRun, clearRun } from './lib/state.mjs';
 
 const NOT_INSTALLED = 'Playwright is not installed in this project; run /cartographer:map';
@@ -28,19 +28,19 @@ function killTree(child) {
 }
 
 function collect(resultsDir, allow) {
-  const out = { regressions: [], allowed: [], warnings: [], newControls: 0, summary: [], candidates: [] };
+  const out = { regressions: [], allowed: [], warnings: [], newControls: 0, summary: [], candidates: [], bad: 0, rawGating: 0 };
   let names = [];
   try { names = fs.readdirSync(resultsDir).filter((n) => n.endsWith('.json')).sort(); } catch { /* none */ }
   for (const n of names) {
     let r;
-    try { r = JSON.parse(fs.readFileSync(path.join(resultsDir, n), 'utf8')); } catch { continue; }
+    try { r = JSON.parse(fs.readFileSync(path.join(resultsDir, n), 'utf8')); } catch { out.bad++; continue; }
     out.summary.push({ route: r.route, state: r.state, controls: r.controls, effects: r.effects });
     out.candidates.push(...(r.candidates ?? []));
     out.newControls += r.newControls ?? 0;
     out.warnings.push(...(r.warnings ?? []));
     for (const g of r.regressions ?? []) {
-      if (!g.gating) out.warnings.push(`${g.route}@${g.state} [${g.vp}] ${g.reason} "${g.name}"${g.detail ? ` — ${g.detail}` : ''}`);
-      else (isAllowed(g, allow) ? out.allowed : out.regressions).push(g);
+      if (g.gating === false) out.warnings.push(`${g.route}@${g.state} [${g.vp}] ${g.reason} "${g.name}"${g.detail ? ` — ${g.detail}` : ''}`);
+      else (out.rawGating++, isAllowed(g, allow) ? out.allowed : out.regressions).push(g);
     }
   }
   return out;
@@ -84,47 +84,89 @@ export async function runSpec(root, { mode = 'check', targets, timeoutMs = 15000
   }
 
   const res = collect(resultsDir, readAllow(root));
-  if (first.code !== 0 && !res.summary.length) {
-    return empty('NOT_CHECKED', `playwright failed: ${err.trim().split('\n').slice(-5).join('\n')}`);
+  const tail = err.trim().split('\n').slice(-5).join('\n');
+  const done = new Set(res.summary.map((x) => `${x.route}\0${x.state}`));
+  const unchecked = targets ? targets.filter((t) => !done.has(`${t.route}\0${t.state ?? 'default'}`)).map((t) => `${t.route}@${t.state ?? 'default'}`) : [];
+  if (res.bad) unchecked.push('<unreadable results file>');
+  const { bad, rawGating, ...out } = res;
+  if (unchecked.length) {
+    if (out.regressions.length) return { status: 'FAILED', ...out, warnings: [...out.warnings, ...unchecked.map((u) => `not checked: ${u}`)] };
+    return empty('NOT_CHECKED', `playwright failed for ${unchecked.join(', ')}: ${tail}`);
   }
-  return { status: res.regressions.length ? 'FAILED' : 'PASSED', ...res };
+  if (!targets && first.code !== 0 && !rawGating) return empty('NOT_CHECKED', `playwright failed: ${tail}`);
+  return { status: out.regressions.length ? 'FAILED' : 'PASSED', ...out };
 }
 
 export function formatDelta(result, attempt, max) {
   const lines = [`Cartographer: ${result.regressions.length} regression(s) (attempt ${attempt} of ${max}). Fix them without undoing the requested change:`];
   for (const g of result.regressions) lines.push(`${g.route}@${g.state} [${g.vp}] ${g.reason}${g.role ? ` ${g.role}` : ''} "${g.name}"${g.detail ? ` — ${g.detail}` : ''}`);
   lines.push(...result.warnings.slice(0, 3));
-  lines.push('If a change is intended, add it to .cartographer/allow.json.');
+  lines.push('If a change is intended, ask the user before adding it to .cartographer/allow.json.');
   return lines.join('\n');
 }
 
-function summarize(res, mode) {
-  const lines = res.summary.map((s) => `${mode === 'update' ? 'locked' : 'checked'} ${s.controls} controls (${s.effects} with effects) on ${s.route}@${s.state}`);
-  if (res.candidates.length) lines.push(`candidate states: ${res.candidates.map((c) => c.name ?? JSON.stringify(c)).join(', ')}`);
-  lines.push(...res.warnings.slice(0, 3));
-  return lines.slice(0, 10).join('\n');
+function summarize(res, mode, scopeLines = []) {
+  const lines = res.summary.map((x) => `${mode === 'update' ? 'locked' : 'checked'} ${x.controls} controls (${x.effects} with effects) on ${x.route}@${x.state}`).slice(0, 10);
+  for (const c of res.candidates.slice(0, 10)) lines.push(`candidate ${c.kind} "${c.name}" ${JSON.stringify(c.locator)}`);
+  lines.push(...res.warnings.slice(0, 5), ...scopeLines);
+  return lines.join('\n');
 }
 
-async function main() {
-  const { values: a } = (await import('node:util')).parseArgs({ options: {
-    root: { type: 'string' }, mode: { type: 'string', default: 'check' }, targets: { type: 'string' },
-    'from-run': { type: 'string' }, 'clear-run': { type: 'string' },
-  } });
-  const root = path.resolve(a.root ?? process.cwd());
-  let targets = a.targets ? JSON.parse(a.targets) : undefined;
-  if (a['from-run']) {
-    const run = readRun(root, a['from-run']);
-    if (!run) { console.log('NOT_CHECKED: no such run'); return 2; }
-    const { computeScope } = await import('./scope.mjs');
-    const scope = computeScope(root, run.files, loadConfig(root));
-    const missing = new Set((scope.missingContracts ?? []).map((t) => `${t.route}\0${t.state}`));
-    targets = a.mode === 'update' ? scope.targets : scope.targets.filter((t) => !missing.has(`${t.route}\0${t.state}`));
+function parseArgs(argv) {
+  const a = { files: [] };
+  const val = new Set(['--root', '--mode', '--targets', '--targets-file', '--from-run', '--clear-run']);
+  for (let i = 0; i < argv.length; i++) {
+    const k = argv[i];
+    if (k === '--missing-only') a.missingOnly = true;
+    else if (k === '--files') { while (i + 1 < argv.length && !argv[i + 1].startsWith('--')) a.files.push(argv[++i]); }
+    else if (val.has(k) && i + 1 < argv.length) a[k.slice(2)] = argv[++i];
+    else throw new Error(`unknown or incomplete flag ${k}`);
   }
-  const res = await runSpec(root, { mode: a.mode, targets });
+  return a;
+}
+
+const runKeys = (root) => { try { return fs.readdirSync(path.join(root, '.cartographer')).map((n) => /^run-(.+)\.json$/.exec(n)?.[1]).filter(Boolean); } catch { return []; } };
+const clearRuns = (root, key) => { for (const k of key === 'all' ? runKeys(root) : [key]) clearRun(root, k); };
+const nothing = (reason) => { console.log(`Cartographer: nothing to check (${reason})`); return 0; };
+
+async function main() {
+  const usage = 'usage: run.mjs [--root dir] [--mode check|update] [--targets json | --targets-file f | --files p... | --from-run key|all] [--missing-only] [--clear-run key|all]';
+  let a;
+  try { a = parseArgs(process.argv.slice(2)); } catch (e) { console.error(`${e.message}\n${usage}`); return 2; }
+  const root = path.resolve(a.root ?? process.cwd());
+  if (a['clear-run'] && !a.mode) { clearRuns(root, a['clear-run']); console.log(`Cartographer: cleared run ${a['clear-run']}`); return 0; }
+  const mode = a.mode ?? 'check';
+  if (mode !== 'check' && mode !== 'update') { console.error(usage); return 2; }
+
+  let targets;
+  let scopeLines = [];
+  try {
+    if (a.targets) targets = JSON.parse(a.targets);
+    else if (a['targets-file']) targets = JSON.parse(fs.readFileSync(path.resolve(a['targets-file']), 'utf8'));
+  } catch (e) { console.error(`bad targets: ${e.message}`); return 2; }
+  if (a['from-run'] || a.files.length) {
+    const files = new Set(a.files.map((p) => toRel(root, path.resolve(root, p))).filter(Boolean));
+    const key = a['from-run'];
+    if (key) for (const k of key === 'all' ? runKeys(root) : [key]) for (const f of readRun(root, k)?.files ?? []) files.add(f);
+    if (!files.size) { return nothing('no edits recorded'); }
+    const { computeScope } = await import('./scope.mjs');
+    const config = loadConfig(root);
+    const scope = computeScope(root, [...files], config);
+    const missing = new Set((scope.missingContracts ?? []).map((t) => `${t.route}\0${t.state}`));
+    targets = mode === 'update' ? (a.missingOnly ? scope.missingContracts ?? [] : scope.targets) : scope.targets.filter((t) => !missing.has(`${t.route}\0${t.state}`));
+    scopeLines = [...(scope.warnings ?? []), ...(scope.unmappedUi ?? []).map((u) => `unmapped UI file: ${u}`)];
+    if (!targets.length) {
+      for (const l of scopeLines) console.log(l);
+      if (key) clearRuns(root, key);
+      return nothing(scope.targets.length ? 'no contracts yet' : 'no route reached by the edited files');
+    }
+  }
+  if (targets && !targets.length) return nothing('no targets');
+  const res = await runSpec(root, { mode, targets });
   if (res.status === 'NOT_CHECKED') { console.log(`Cartographer: not checked (${res.reason})`); return 2; }
   if (res.status === 'FAILED') { console.log(formatDelta(res, 1, 3)); return 1; }
-  console.log(summarize(res, a.mode));
-  if (a['clear-run']) clearRun(root, a['clear-run']);
+  console.log(summarize(res, mode, scopeLines));
+  if (a['clear-run']) clearRuns(root, a['clear-run']);
   return 0;
 }
 
