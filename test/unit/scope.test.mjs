@@ -83,31 +83,6 @@ for (const [label, opts] of MODES) {
   });
 }
 
-test('graph speed: 2000 files', () => {
-  const root = path.join(TMP, 'graph-speed');
-  rm(root);
-  try {
-    fs.mkdirSync(path.join(root, 'src'), { recursive: true });
-    for (let i = 0; i < 2000; i++) {
-      const dep = i < 1999 ? `import { v${i + 1} } from './f${i + 1}';\n` : '';
-      fs.writeFileSync(path.join(root, `src/f${i}.ts`), `${dep}export const v${i} = ${i};\n`);
-    }
-    for (const [label, opts] of MODES) {
-      rm(path.join(root, '.cartographer'));
-      let t0 = performance.now();
-      const g = buildGraph(root, opts);
-      const cold = performance.now() - t0;
-      assert.ok(g.importers.get('src/f1999.ts').has('src/f1998.ts'));
-      t0 = performance.now();
-      const g2 = buildGraph(root, opts);
-      const warm = performance.now() - t0;
-      assert.equal(g2.stats.parsed, 0);
-      assert.ok(cold < 5000, `${label} cold ${cold}ms`);
-      assert.ok(warm < 1000, `${label} cached ${warm}ms`);
-    }
-  } finally { rm(root); }
-});
-
 test('CLI prints JSON; config error exits 1', () => {
   const cli = path.join(here, '..', '..', 'scripts', 'scope.mjs');
   const root = copyFixture('scope-cli');

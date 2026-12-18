@@ -8,6 +8,7 @@
   },
   "scripts": {
     "test": "node --test \"test/unit/**/*.test.mjs\"",
+    "test:perf": "node --test \"test/perf/**/*.test.mjs\"",
     "test:acceptance": "node --test \"test/acceptance/**/*.test.mjs\""
   },
   "devDependencies": {

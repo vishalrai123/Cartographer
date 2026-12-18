@@ -25,4 +25,5 @@ jobs:
         if: runner.os == 'Windows'
         run: npx playwright install chromium
       - run: npm test
+      - run: npm run test:perf
       - run: npm run test:acceptance
