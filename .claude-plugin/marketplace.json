@@ -1,0 +1,14 @@
+{
+  "name": "cartographer",
+  "owner": {
+    "name": "vishalrai123"
+  },
+  "description": "Map what your UI does and stop AI edits from breaking it: committed Playwright contracts plus a self-healing regression gate.",
+  "plugins": [
+    {
+      "name": "cartographer",
+      "source": "./",
+      "description": "Map what your UI does and stop AI edits from breaking it: committed Playwright contracts plus a self-healing regression gate."
+    }
+  ]
+}
