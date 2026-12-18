@@ -299,6 +299,18 @@ These are my choices, not decisions the user made:
 13. The project's TypeScript builds the import graph; no dependency-cruiser.
 14. Gate time target ≤ 30 s; effects re-checked at desktop only.
 
+## 8a. Amendments made while planning (2026-12-18)
+
+These change the details above; where they conflict, the amendment wins.
+
+1. **Engine language and layout.** The engine is plain ESM JavaScript, not TypeScript, so a copied file can never break the user's `tsc` or type-check. It's a small folder rather than one file: `tests/cartographer/cartographer.contracts.mjs` (the Playwright test file) plus `tests/cartographer/engine/*.mjs`. The test file is deliberately **not** named `*.spec.*`, so the user's own Playwright config never picks it up. The generated config is `playwright.cartographer.config.mjs`.
+2. **Aria comparison warns by default** (`aria: "warn"`, configurable to `"gate"`). Restyles legitimately change text, and control-level checks already catch removed and renamed controls.
+3. **The Stop/SubagentStop hook only checks; it never writes contracts.** Contracts grow at the end of `/cartographer:guard`, which re-captures the scoped routes after a pass, and through `/cartographer:map`. A passing hook mentions how many new controls are not yet locked.
+4. **Allowed changes are one shared file**, `.cartographer/allow.json`, written by `/cartographer:guard` and cleared when it ends, so they apply to whichever agent (main or subagent) does the edit. Allow filtering happens in the plugin, never in CI.
+5. **Dynamic route samples come from `samples` in config** in v0.1. Reading `generateStaticParams` moves to v0.2. A dynamic route without a sample is skipped with a warning.
+6. **Layouts and unmapped files.** A Next.js `layout.*` file maps to every page under it. A UI file that edits reached no route through the graph (for example a global stylesheet that isn't imported) widens scope to every existing contract.
+7. **Visibility reasons** are classified in the page: `display:none`/`visibility:hidden`/`hidden` → `HIDDEN`; a zero-area box → `ZERO_SIZE`; covered at the center point (`elementFromPoint`) → `OBSCURED`, naming the covering element.
+
 ## 9. Left to the builder
 
 - Exact settle heuristic and timeouts (start with the numbers above; tune on StakeWake).
