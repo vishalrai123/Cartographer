@@ -93,3 +93,14 @@ test('withLock removes stale lock, returns locked when busy, releases on throw',
     assert.equal(fs.existsSync(lock), false);
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
+
+test('readRun ignores wrong-shaped state; addFile recovers', () => {
+  const d = tmp();
+  try {
+    fs.mkdirSync(path.join(d, '.cartographer'));
+    fs.writeFileSync(path.join(d, '.cartographer', 'run-k.json'), '[]');
+    assert.equal(readRun(d, 'k'), null);
+    assert.deepEqual(addFile(d, 'k', 'a.tsx').files, ['a.tsx']);
+    assert.deepEqual(fs.readdirSync(path.join(d, '.cartographer')), ['run-k.json']);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});

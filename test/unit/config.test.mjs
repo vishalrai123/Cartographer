@@ -54,12 +54,6 @@ test('toRel', { skip: process.platform !== 'win32' }, () => {
   assert.equal(toRel('C:\\a b\\p', 'c:\\a b\\p\\src\\X.tsx'), 'src/X.tsx');
 });
 
-test('toRel posix-style and outside', { skip: process.platform === 'win32' }, () => {
-  assert.equal(toRel('/r', '/r/src/x.tsx'), 'src/x.tsx');
-  assert.equal(toRel('/r', '/other/x.tsx'), null);
-  assert.equal(toRel('/r', '/r'), '');
-});
-
 test('toRel outside root is null', () => {
   const r = path.resolve('/r');
   assert.equal(toRel(r, path.resolve('/elsewhere/x.tsx')), null);
@@ -89,3 +83,30 @@ function loadConfigDefaults() {
     return loadConfig(d);
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 }
+
+test('toRel edge names', () => {
+  const r = path.resolve('/r');
+  assert.equal(toRel(r, path.join(r, '..eslintrc.js')), '..eslintrc.js');
+  assert.equal(toRel(r, path.join(r, 'İx', 'a.tsx')), 'İx/a.tsx');
+  assert.equal(toRel(r, path.resolve('/r2/x.tsx')), null);
+});
+
+test('isUiFile normalizes testDir and extension case', () => {
+  const base = loadConfigDefaults();
+  for (const testDir of ['./tests/c', 'tests\\c', 'tests/c/']) {
+    assert.equal(isUiFile({ ...base, testDir }, 'tests/c/x.mjs'), false, testDir);
+  }
+  assert.equal(isUiFile(base, 'src/A.TSX'), true);
+});
+
+test('slug sanitizes state', () => assert.equal(slug('/x', 'a b'), 'x@a-b'));
+
+test('loadConfig keeps extra timeouts and default uiExtensions', () => {
+  const d = tmp();
+  try {
+    fs.writeFileSync(path.join(d, CONFIG_FILE), JSON.stringify({ timeouts: { gate: 5, extra: 1 } }));
+    const c = loadConfig(d);
+    assert.deepEqual(c.timeouts, { gate: 5, extra: 1 });
+    assert.deepEqual(c.uiExtensions, ['.tsx', '.jsx', '.ts', '.js', '.mjs', '.vue', '.svelte', '.astro', '.css', '.scss', '.sass', '.less', '.html', '.mdx']);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});

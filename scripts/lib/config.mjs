@@ -43,12 +43,10 @@ export function loadConfig(root) {
 }
 
 export function toRel(root, p) {
-  const r = path.resolve(root), f = path.resolve(p);
-  const fold = (s) => (process.platform === "win32" ? s.toLowerCase() : s);
-  const rel = path.relative(fold(r), fold(f));
-  if (rel.startsWith("..") || path.isAbsolute(rel)) return null;
-  // Slice the original-case path so casing survives the case-insensitive compare.
-  return f.slice(f.length - rel.length).split(path.sep).join("/");
+  // path.win32.relative is already case-insensitive on drive letters and names.
+  const rel = path.relative(path.resolve(root), path.resolve(p));
+  if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) return null;
+  return rel.split(path.sep).join('/');
 }
 
 const clean = (s) => s.replace(/[^A-Za-z0-9_-]/g, '-');
@@ -59,7 +57,7 @@ export function slug(route, state) {
 }
 
 export function isUiFile(config, rel) {
-  if (!config.uiExtensions.includes(path.posix.extname(rel))) return false;
-  const td = config.testDir.replace(/\/+$/, '');
+  if (!config.uiExtensions.includes(path.posix.extname(rel).toLowerCase())) return false;
+  const td = path.posix.normalize(config.testDir.replace(/\\/g, '/')).replace(/^\.\//, '').replace(/\/+$/, '');
   return !(rel.startsWith(td + '/') || rel.startsWith('.cartographer/') || rel.startsWith('node_modules/'));
 }
