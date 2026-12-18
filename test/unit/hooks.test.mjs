@@ -45,7 +45,8 @@ test('track: no config is fast and writes nothing', () => {
 test('track: records relative path, per-agent file', () => {
   const d = tmp({});
   try {
-    const file = process.platform === 'win32' ? path.join(d, 'src', 'home.js').replace(/\//g, '\\').replace(/^./, (c) => c.toUpperCase()) : path.join(d, 'src', 'home.js');
+    // win32: lowercase drive letter + forward slashes, unlike the root's form
+    const file = process.platform === 'win32' ? (d[0].toLowerCase() + d.slice(1) + '/src/home.js').replace(/\\/g, '/') : path.join(d, 'src', 'home.js');
     track(edit(file));
     assert.deepEqual(readRun(d, 'main').files, ['src/home.js']);
     track(edit(file, { agent_id: 'sub1' }));
@@ -153,3 +154,16 @@ test('gate.mjs spawned without config exits 0 silently', () => {
     assert.equal(bad.stdout, '');
   } finally { rm(d); }
 });
+
+const lockTest = (name, setup, check) => test(name, async () => {
+  const d = tmp({ timeouts: { gate: 169900 } }); // wait = 100 ms, stale = 189.9 s
+  try {
+    addFile(d, 'main', 'a.js');
+    const lock = path.join(d, '.cartographer', 'gate.lock');
+    fs.writeFileSync(lock, '');
+    setup(lock);
+    check(JSON.parse((await decide(gateIn(d), stubDeps([{ status: 'PASSED' }]))).stdout));
+  } finally { rm(d); }
+});
+lockTest('decide: fresh lock -> another check is running', () => {}, (o) => assert.match(o.systemMessage, /not checked \(another check is running\)/));
+lockTest('decide: stale lock is taken over', (lock) => { const old = new Date(Date.now() - 300000); fs.utimesSync(lock, old, old); }, (o) => assert.match(o.systemMessage, /no regressions/));

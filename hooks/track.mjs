@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { isMain } from '../scripts/lib/main.mjs';
 import { findProjectRoot, loadConfig, toRel, isUiFile } from '../scripts/lib/config.mjs';
 import { addFile } from '../scripts/lib/state.mjs';
 
@@ -16,14 +16,7 @@ export function track(input) {
   addFile(root, input.agent_id ?? 'main', rel);
 }
 
-function isMain() {
-  try {
-    const norm = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
-    return norm(fs.realpathSync(process.argv[1])) === norm(fs.realpathSync(fileURLToPath(import.meta.url)));
-  } catch { return false; }
-}
-
-if (isMain()) {
+if (isMain(import.meta.url)) {
   try { track(JSON.parse(fs.readFileSync(0, 'utf8'))); } catch { /* hooks never fail */ }
-  process.exit(0);
+  process.exitCode = 0;
 }

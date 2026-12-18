@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { isMain } from '../scripts/lib/main.mjs';
 import { findProjectRoot, loadConfig } from '../scripts/lib/config.mjs';
 import { readRun, writeRun, clearRun, withLock, writeLastDelta } from '../scripts/lib/state.mjs';
 
@@ -41,7 +41,7 @@ export async function decide(input, deps = {}) {
       return msg(`Cartographer: no contract yet for ${missing.join(', ')}; run /cartographer:map to protect them.`);
     }
 
-    const res = await withLock(root, () => d.runSpec(root, { mode: 'check', targets: checked, timeoutMs: config.timeouts.gate }));
+    const res = await withLock(root, () => d.runSpec(root, { mode: 'check', targets: checked, timeoutMs: config.timeouts.gate }), { waitMs: Math.max(0, 170000 - config.timeouts.gate), staleMs: config.timeouts.gate + 20000 }) // stay under the 180s hook timeout;
     const result = res?.locked ? { status: 'NOT_CHECKED', reason: 'another check is running' } : res;
     const withNote = (m) => (m.systemMessage ? { systemMessage: noteFor(m.systemMessage) } : m);
 
@@ -73,19 +73,12 @@ export async function decide(input, deps = {}) {
   }
 }
 
-function isMain() {
-  try {
-    const norm = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
-    return norm(fs.realpathSync(process.argv[1])) === norm(fs.realpathSync(fileURLToPath(import.meta.url)));
-  } catch { return false; }
-}
-
 async function main() {
   try {
     const { stdout } = await decide(JSON.parse(fs.readFileSync(0, 'utf8')));
     if (stdout) process.stdout.write(stdout + '\n');
   } catch { /* invalid input: stay silent */ }
-  process.exit(0);
+  process.exitCode = 0;
 }
 
-if (isMain()) main();
+if (isMain(import.meta.url)) main();

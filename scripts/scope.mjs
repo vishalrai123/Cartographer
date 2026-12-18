@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { isMain } from './lib/main.mjs';
 import { loadConfig, toRel, isUiFile } from './lib/config.mjs';
 import { buildGraph } from './lib/graph.mjs';
 import { collectRoutes, listRoutes } from './lib/routes.mjs';
@@ -68,11 +68,4 @@ function main(argv) {
   }
 }
 
-function isMain() {
-  try {
-    const norm = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
-    return norm(fs.realpathSync(process.argv[1])) === norm(fs.realpathSync(fileURLToPath(import.meta.url)));
-  } catch { return false; }
-}
-
-if (isMain()) main(process.argv.slice(2));
+if (isMain(import.meta.url)) main(process.argv.slice(2));
