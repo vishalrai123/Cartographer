@@ -1,0 +1,7 @@
+body { font-family: sans-serif; margin: 16px; }
+header nav a { margin-right: 12px; }
+.toolbar, [role=tablist] { margin: 12px 0; }
+button { padding: 6px 12px; margin-right: 8px; }
+table { border-collapse: collapse; margin-top: 8px; }
+td, th { border: 1px solid #ccc; padding: 4px 8px; }
+/* end */
