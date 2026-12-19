@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Demo</title><link rel="stylesheet" href="/src/style.css"></head>
+<body>
+<div id="header"></div>
+<main>
+  <h1>Portfolio</h1>
+  <div id="banner">Welcome! <button id="dismiss">Dismiss banner</button></div>
+  <div class="toolbar">
+    <button id="refresh-dup" hidden>Refresh</button>
+    <button id="refresh">Refresh</button>
+    <span class="covered-wrap"><button id="covered">Covered</button><span class="deco"></span></span>
+    <a href="/about">About</a>
+    <button id="delete">Delete</button>
+    <button class="twin">Twin</button><button class="twin">Twin</button>
+  </div>
+  <div role="tablist">
+    <button role="tab" id="tab-overview" aria-selected="true" data-panel="overview">Overview</button>
+    <button role="tab" id="tab-holdings" aria-selected="false" data-panel="holdings">Holdings</button>
+  </div>
+  <section id="overview" role="tabpanel"><p>Total P&amp;L: <span id="total"></span></p></section>
+  <section id="holdings" role="tabpanel" hidden>
+    <button id="sort">Sort by P&amp;L</button>
+    <table><thead><tr><th>Symbol</th><th>P&amp;L</th></tr></thead><tbody id="rows"></tbody></table>
+  </section>
+</main>
+<script type="module" src="/src/index.js"></script>
+</body>
+</html>
