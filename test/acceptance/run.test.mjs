@@ -38,7 +38,7 @@ test('run.mjs update/check/regress/allow end to end', async (t) => {
   assert.equal(ok.status, 0, ok.stdout + ok.stderr);
 
   const idx = path.join(root, 'index.html');
-  fs.writeFileSync(idx, fs.readFileSync(idx, 'utf8').replace('<button id="refresh">Refresh</button>', ''));
+  fs.writeFileSync(idx, fs.readFileSync(idx, 'utf8').replace('<button id="refresh">Refresh</button>', '').replace('<button id="refresh-dup" hidden>Refresh</button>', ''));
   const bad = await run('check');
   assert.equal(bad.status, 1, bad.stdout + bad.stderr);
   assert.match(bad.stdout, /REMOVED/);
