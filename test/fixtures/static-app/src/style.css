@@ -4,4 +4,6 @@ header nav a { margin-right: 12px; }
 button { padding: 6px 12px; margin-right: 8px; }
 table { border-collapse: collapse; margin-top: 8px; }
 td, th { border: 1px solid #ccc; padding: 4px 8px; }
+.covered-wrap { position: relative; display: inline-block; }
+.deco { position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
 /* end */

@@ -7,3 +7,22 @@ test('engine slug matches scripts slug', () => {
   for (const [r, s] of [['/', 'default'], ['/blog/[slug]', 'holdings'], ['/pricing', 'a b']]) assert.equal(engineSlug(r, s), slug(r, s));
   assert.equal(engineSlug('/', 'default'), 'root@default');
 });
+
+import { scrubHar, cleanUrl } from '../../templates/engine/browser.mjs';
+
+test('scrubHar removes credential headers and cookie arrays, keeps the rest', () => {
+  const har = { log: { entries: [{
+    request: { url: 'http://x/api', headers: [{ name: 'Cookie', value: 'a=1' }, { name: 'Accept', value: '*/*' }, { name: 'AUTHORIZATION', value: 'b' }], cookies: [{ name: 'a' }] },
+    response: { headers: [{ name: 'Set-Cookie', value: 'sid=1' }, { name: 'X-Api-Key', value: 'k' }, { name: 'content-type', value: 'json' }, { name: 'proxy-authorization', value: 'z' }], cookies: [{ name: 'sid' }], content: { text: '{}' } },
+  }] } };
+  const out = scrubHar(har).log.entries[0];
+  assert.deepEqual(out.request.headers, [{ name: 'Accept', value: '*/*' }]);
+  assert.deepEqual(out.response.headers, [{ name: 'content-type', value: 'json' }]);
+  assert.deepEqual([out.request.cookies, out.response.cookies], [[], []]);
+  assert.equal(out.response.content.text, '{}');
+});
+
+test('cleanUrl strips cache busters only', () => {
+  assert.equal(cleanUrl('http://h:1/api/p?_=123&a=1&ts=5', 'http://h:1'), '/api/p?a=1');
+  assert.equal(cleanUrl('http://h:1/api/p?_rsc=x', 'http://h:1'), '/api/p');
+});

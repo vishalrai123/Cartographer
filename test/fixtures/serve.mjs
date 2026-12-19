@@ -14,10 +14,13 @@ export async function startServer(dir, { port = 0, failApi = false } = {}) {
     requests.push({ method: req.method, path: u.pathname });
     const head = { 'cache-control': 'no-store' };
     if (u.pathname.startsWith('/api/')) {
-      res.writeHead(failApi ? 500 : 200, { ...head, 'content-type': 'application/json' });
+      const cookie = u.pathname.startsWith('/api/holdings') ? { 'set-cookie': 'sid=secret123; Path=/' } : {};
+      res.writeHead(failApi ? 500 : 200, { ...head, ...cookie, 'content-type': 'application/json' });
       return res.end(JSON.stringify(failApi ? { error: 'down' } : u.pathname.startsWith('/api/holdings') ? HOLDINGS : { ok: true }));
     }
-    const file = path.resolve(base, ROUTES[u.pathname] ?? decodeURIComponent(u.pathname).replace(/^\/+/, ''));
+    let rel;
+    try { rel = ROUTES[u.pathname] ?? decodeURIComponent(u.pathname).replace(/^\/+/, ''); } catch { res.writeHead(400, head); return res.end(); }
+    const file = path.resolve(base, rel);
     if (!file.startsWith(base + path.sep)) { res.writeHead(403, head); return res.end(); }
     try {
       const body = await fs.readFile(file);

@@ -53,7 +53,7 @@ export function mutate(root, rel, from, to) {
   const file = path.join(root, rel);
   const src = fs.readFileSync(file, 'utf8');
   if (!src.includes(from)) throw new Error(`mutate: "${from}" not found in ${rel}`);
-  fs.writeFileSync(file, src.replace(from, to));
+  fs.writeFileSync(file, src.split(from).join(to));
 }
 
 export const contractOf = (root, s) => JSON.parse(fs.readFileSync(path.join(root, 'tests', 'cartographer', 'contracts', `${s}.json`), 'utf8'));
@@ -73,6 +73,7 @@ export async function withProject(name, fn) {
   try { return await fn(ctx); }
   finally {
     await server.close();
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+    // Windows may hold the dir briefly after Chromium exits; a failed cleanup must not fail the test.
+    try { fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { /* leftover is under gitignored test/.tmp */ }
   }
 }

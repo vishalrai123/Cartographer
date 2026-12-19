@@ -38,4 +38,10 @@ for (const tab of document.querySelectorAll('[role=tab]')) {
 document.getElementById('refresh')?.addEventListener('click', () => load('/api/holdings'));
 document.getElementById('sort')?.addEventListener('click', sortRows);
 document.getElementById('delete')?.addEventListener('click', () => fetch('/api/delete', { method: 'POST' }));
+document.getElementById('dismiss')?.addEventListener('click', () => {
+  localStorage.setItem('dismissed', '1');
+  document.getElementById('banner').hidden = true;
+});
+if (localStorage.getItem('dismissed')) document.getElementById('banner').hidden = true;
+setInterval(() => fetch('/api/poll?_=' + Date.now()).catch(() => {}), 300);
 load();

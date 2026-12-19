@@ -69,7 +69,7 @@ if (update) {
         if (fs.existsSync(a)) ariaByVp[vp] = fs.readFileSync(a, 'utf8');
       }
       const out = await check(browser, config, contract, ariaByVp);
-      writeResult(s, 'check', contract.route, contract.state, { regressions: out.regressions, newControls: out.newControls, controls: contract.controls.length, effects: countEffects(contract) });
+      writeResult(s, 'check', contract.route, contract.state, { regressions: out.regressions, newControls: out.newControls, warnings: out.warnings, controls: contract.controls.length, effects: countEffects(contract) });
       const gating = out.regressions.filter((r) => r.gating !== false);
       if (gating.length) throw new Error(formatFailure(gating));
     });
