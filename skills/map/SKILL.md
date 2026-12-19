@@ -11,7 +11,7 @@ Capture every control of chosen routes into contracts under `<testDir>` (default
 1. **Root.** Use the directory with `package.json` nearest the cwd. Call it `<root>`.
 2. **Setup.** Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/setup.mjs" --root "<root>"`. It prints JSON `{ created, updated, playwrightInstalled, notes }`.
 3. **Playwright.** If `playwrightInstalled` is false, ask the user before running `npm i -D @playwright/test` and `npx playwright install chromium` in `<root>`.
-4. **Config.** If `created` includes `cartographer.config.json`, show `baseUrl`, `devCommand` and `data` (`har`|`demo`|`live`) in one short message and apply the user's corrections to the file.
+4. **Config.** If `created` includes `cartographer.config.json`, show `baseUrl`, `devCommand` and `data` (`har`|`demo`|`live`) in one short message and apply the user's corrections to the file. If the project needs `env` (e.g. demo mode), tell the user: with `env`, run your own dev server with the same env or stop it before checks (a reused server ignores it); `har` does not cover server-side (RSC/SSR) data.
 5. **Routes.** Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/scope.mjs" --root "<root>" --list-routes`.
    - Dynamic routes without a sample are omitted and named in `warnings` (`no sample for [x]`). For each, ask the user for a value, write it to `samples.x`, and re-run `--list-routes`.
    - If the list is empty (not Next.js App Router), ask for the page URLs and the entry file of each. Write `routes` (`{ "<file>": "<url>" }`) and `pages` (the URLs).

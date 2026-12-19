@@ -100,8 +100,13 @@ CARTOGRAPHER_UPDATE=1 npx playwright test -c playwright.cartographer.config.mjs 
 PowerShell:
 
 ```
-$env:CARTOGRAPHER_UPDATE='1'; npx playwright test -c playwright.cartographer.config.mjs --grep "<route>@"
+$env:CARTOGRAPHER_UPDATE='1'; npx playwright test -c playwright.cartographer.config.mjs --grep "<route>@"; Remove-Item Env:CARTOGRAPHER_UPDATE
 ```
+
+## Data and secrets
+
+- HAR response bodies are committed. Review them, or use `data: "demo"`. Secret-named headers, cookies and query params are redacted, and `/api/auth/` is never recorded.
+- With `env`, run your own dev server with the same env or stop it before checks (a reused server ignores it). `har` does not cover server-side (RSC/SSR) data.
 
 ## Limits (v0.1)
 
@@ -110,6 +115,11 @@ $env:CARTOGRAPHER_UPDATE='1'; npx playwright test -c playwright.cartographer.con
 - Effects are checked at desktop only.
 - Chromium only.
 - Hooks work in Claude Code only.
+- POST/GraphQL reads get `200 {}` (mutating requests are never sent).
+- An already-covered control can hide a new overlay.
+- Two Claude sessions in one repo share the `main` run.
+- Not yet dogfooded on a Next.js app.
+- `--grep "<route>@"` matches by substring, so `/a@` also matches `/data@`; anchor with `--grep "^/a@"` when it matters.
 
 ## License
 
