@@ -230,7 +230,7 @@ Controls without a stable locator (no unique role and name, test id or id) are s
 | `env` seems to be ignored | A dev server that is already running is reused as it is. Run your own server with the same env, or stop it so Cartographer starts one. |
 | Lots of `ARIA_DIFF` after a Playwright upgrade | Snapshots depend on the Playwright version. Cartographer warns instead of gating in that case. Re-capture with `/cartographer:map`. |
 
-`scripts/run.mjs` exit codes: 0 means passed or nothing to check, 1 means regressions, 2 means not checked.
+`scripts/run.mjs` exit codes: 0 means passed or nothing to check (no route reached, no edits), 1 means regressions, 2 means not checked (including routes that have no contract yet).
 
 ## Security and data
 

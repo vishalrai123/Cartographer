@@ -150,6 +150,18 @@ test('setup: config, idempotence, gitignore, header update', () => {
   assert.match(fs.readFileSync(f, 'utf8'), /cartographer-engine 0\.1\.0/);
 });
 
+test('setup: no package.json -> writes nothing, lists nested apps', () => {
+  const root = path.join(TMP, `outer-${process.pid}-${n++}`);
+  fs.mkdirSync(path.join(root, 'site'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'node_modules', 'dep'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'site', 'package.json'), '{}');
+  fs.writeFileSync(path.join(root, 'node_modules', 'dep', 'package.json'), '{}');
+  const r = setup(root);
+  assert.match(r.error, /no package\.json/);
+  assert.deepEqual(r.candidates, ['site']);
+  assert.deepEqual(fs.readdirSync(root).sort(), ['node_modules', 'site']);
+});
+
 test('setup: vite port', () => {
   const root = tmp();
   fs.rmSync(path.join(root, 'cartographer.config.json'));
@@ -170,11 +182,11 @@ function cliProject() {
 }
 const cli = (args) => spawnSync(process.execPath, [RUN, ...args], { encoding: 'utf8', timeout: 30000 });
 
-test('CLI --files: no contracts -> nothing to check; update --missing-only reaches the runner', () => {
+test('CLI --files: no contracts -> not checked (2); update --missing-only reaches the runner', () => {
   const root = cliProject();
   const a = cli(['--root', root, '--files', 'src/x.js', path.join(root, 'src', 'x.js')]);
-  assert.equal(a.status, 0, a.stdout + a.stderr);
-  assert.match(a.stdout, /nothing to check \(no contracts yet\)/);
+  assert.equal(a.status, 2, a.stdout + a.stderr);
+  assert.match(a.stdout, /not checked \(no contracts yet for \/x; run \/cartographer:map\)/);
   const b = cli(['--root', root, '--mode', 'update', '--missing-only', '--files', 'src/x.js']);
   assert.equal(b.status, 2, b.stdout + b.stderr);
   assert.match(b.stdout, /^Cartographer: not checked \(.+\)/);
@@ -202,7 +214,7 @@ test('CLI --from-run all unions runs; --clear-run standalone clears', () => {
   fs.writeFileSync(path.join(root, '.cartographer', 'run-main.json'), JSON.stringify({ files: ['src/x.js'] }));
   fs.writeFileSync(path.join(root, '.cartographer', 'run-a1.json'), JSON.stringify({ files: [] }));
   assert.match(cli(['--root', root, '--from-run', 'all']).stdout, /no contracts yet/); // run files were read
-  assert.equal(fs.existsSync(path.join(root, '.cartographer', 'run-main.json')), false); // cleared when nothing to check
+  assert.equal(fs.existsSync(path.join(root, '.cartographer', 'run-main.json')), false); // cleared when nothing can be checked
   fs.writeFileSync(path.join(root, '.cartographer', 'run-main.json'), JSON.stringify({ files: [] }));
   const c = cli(['--root', root, '--clear-run', 'all']);
   assert.equal(c.status, 0);
@@ -218,8 +230,8 @@ test('CLI rejects a bad --mode', () => {
 test('CLI --files works through PowerShell', { skip: process.platform !== 'win32' }, () => {
   const root = cliProject();
   const q = (x) => `'${x.replace(/'/g, "''")}'`;
-  const r = spawnSync('powershell', ['-NoProfile', '-Command', `& ${q(process.execPath)} ${q(RUN)} --root ${q(root)} --files src/x.js ${q(path.join(root, 'src', 'x.js'))}`], { encoding: 'utf8', timeout: 60000 });
-  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const r = spawnSync('powershell', ['-NoProfile', '-Command', `& ${q(process.execPath)} ${q(RUN)} --root ${q(root)} --files src/x.js ${q(path.join(root, 'src', 'x.js'))}; exit $LASTEXITCODE`], { encoding: 'utf8', timeout: 60000 });
+  assert.equal(r.status, 2, r.stdout + r.stderr);
   assert.match(r.stdout, /no contracts yet/);
 });
 

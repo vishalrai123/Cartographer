@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `setup.mjs` refuses a folder without `package.json` (writes nothing) and lists nested app folders, e.g. `site/`. Found on StakeWake.
+- `run.mjs --mode check` exits 2 (not checked) instead of 0 when the edited files reach routes that have no contract yet.
+
 - Experimental Google Antigravity support: `.antigravity-plugin/plugin.json`, a native `hooks.json` (PostToolUse on `write_file|edit_file|run_command`, plus Stop with a 180 s timeout) and the `hooks/agy.mjs` adapter. Skills resolve the plugin folder in both agents.
 
 ## 0.1.0 — 2026-12-19

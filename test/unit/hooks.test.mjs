@@ -182,7 +182,7 @@ test('track: shell edits are picked up from git status (recent UI files only)', 
     const old = new Date(Date.now() - 600000);
     fs.utimesSync(path.join(d, 'src/old.js'), old, old);
     for (const tool_name of ['Bash', 'PowerShell']) {
-      track({ tool_name, cwd: d, duration_ms: 1000 });
+      track({ tool_name, cwd: d, duration_ms: 60000 }); // wide window: git calls are slow under full-suite load; old.js is 10 min old
       assert.deepEqual(readRun(d, 'main').files, ['src/new.js']);
       fs.rmSync(path.join(d, '.cartographer', 'run-main.json'));
     }

@@ -16,6 +16,7 @@ test('run.mjs update/check/regress/allow end to end', async (t) => {
   fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 });
   fs.mkdirSync(root, { recursive: true });
   fs.cpSync(path.join(repo, 'test', 'fixtures', 'static-app'), root, { recursive: true });
+  fs.writeFileSync(path.join(root, 'package.json'), '{}');
   const server = await startServer(root);
   t.after(async () => { await server.close(); fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 }); });
 

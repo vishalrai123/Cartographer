@@ -18,12 +18,31 @@ const CI = `jobs:
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test -c playwright.cartographer.config.mjs`;
 
+// Folders up to two levels below root holding a package.json (a nested app such as site/).
+function childApps(root) {
+  const out = [];
+  const walk = (dir, depth) => {
+    let ents = [];
+    try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of ents) {
+      if (!e.isDirectory() || e.name === 'node_modules' || e.name.startsWith('.')) continue;
+      const d = path.join(dir, e.name);
+      if (fs.existsSync(path.join(d, 'package.json'))) out.push(path.relative(root, d).split(path.sep).join('/'));
+      if (depth < 2) walk(d, depth + 1);
+    }
+  };
+  walk(root, 1);
+  return out;
+}
+
 const firstLine = (f) => fs.readFileSync(f, 'utf8').split(/\r?\n/, 1)[0];
 
 export function setup(root, { baseUrl, devCommand } = {}) {
+  // Without a package.json this is not the app (e.g. a repo whose app lives in site/): write nothing.
+  if (!fs.existsSync(path.join(root, 'package.json'))) return { error: `no package.json in ${root}; nothing written`, candidates: childApps(root) };
   const created = [], updated = [], notes = [];
   let pkg = {};
-  try { pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')); } catch { /* no package.json */ }
+  try { pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')); } catch { /* unreadable package.json */ }
   const deps = { ...pkg.dependencies, ...pkg.devDependencies };
 
   const cfgPath = path.join(root, CONFIG_FILE);
@@ -70,5 +89,7 @@ export function setup(root, { baseUrl, devCommand } = {}) {
 
 if (isMain(import.meta.url)) {
   const { values: a } = (await import('node:util')).parseArgs({ options: { root: { type: 'string' }, 'base-url': { type: 'string' }, 'dev-command': { type: 'string' } } });
-  console.log(JSON.stringify(setup(path.resolve(a.root ?? process.cwd()), { baseUrl: a['base-url'], devCommand: a['dev-command'] }), null, 2));
+  const r = setup(path.resolve(a.root ?? process.cwd()), { baseUrl: a['base-url'], devCommand: a['dev-command'] });
+  console.log(JSON.stringify(r, null, 2));
+  if (r.error) process.exitCode = 2;
 }

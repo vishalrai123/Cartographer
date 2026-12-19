@@ -166,7 +166,11 @@ async function main() {
       for (const l of scopeLines) console.log(l);
       if (key) clearRuns(root, key);
       if (a.missingOnly && mode === 'update' && scope.targets.length) { console.log('Cartographer: nothing to capture (all contracts exist)'); return 0; }
-      return nothing(scope.targets.length ? 'no contracts yet' : 'no route reached by the edited files');
+      if (scope.targets.length) {
+        console.log(`Cartographer: not checked (no contracts yet for ${[...new Set(scope.targets.map((t) => t.route))].join(', ')}; run /cartographer:map)`);
+        return 2;
+      }
+      return nothing('no route reached by the edited files');
     }
   }
   if (targets && !targets.length) return nothing('no targets');
