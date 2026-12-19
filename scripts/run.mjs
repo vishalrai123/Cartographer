@@ -36,7 +36,8 @@ function collect(resultsDir, allow) {
     let r;
     try { r = JSON.parse(fs.readFileSync(path.join(resultsDir, n), 'utf8')); } catch { out.bad++; continue; }
     out.summary.push({ route: r.route, state: r.state, controls: r.controls, effects: r.effects });
-    for (const c of r.candidates ?? []) {
+    // only the default state: map writes candidates as one-click steps from the default view
+    for (const c of r.state === 'default' ? r.candidates ?? [] : []) {
       const k = JSON.stringify({ kind: c.kind, name: c.name, locator: c.locator });
       if (!seen.has(k)) { seen.add(k); out.candidates.push(c); }
     }

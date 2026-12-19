@@ -238,6 +238,8 @@ test('candidates duplicated across results files are listed once', async () => {
   const cand = { kind: 'menu', name: 'Options', locator: { role: 'button', name: 'Options' } };
   const res = await runSpec(tmp(), { targets: T2, spawnFn: two([{ route: '/a', candidates: [cand] }, { route: '/b', candidates: [cand, { ...cand, name: 'Other', locator: { role: 'button', name: 'Other' } }] }], 0) });
   assert.deepEqual(res.candidates.map((c) => c.name), ['Options', 'Other']);
+  const nested = await runSpec(tmp(), { targets: [T2[0], { route: '/b', state: 'holdings' }], spawnFn: two([{ route: '/a', candidates: [cand] }, { route: '/b', state: 'holdings', candidates: [{ ...cand, name: 'Inner' }] }], 0) });
+  assert.deepEqual(nested.candidates.map((c) => c.name), ['Options'], 'non-default states propose nothing');
 });
 
 test('formatDelta last line', () => {
