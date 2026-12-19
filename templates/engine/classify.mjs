@@ -19,6 +19,8 @@ export function stateCandidates(controls) {
     const kind = raw.role === 'tab' ? 'tab'
       : raw.controlsDialog || (raw.ariaHaspopup === 'dialog' && /open|show|more|settings/i.test(raw.name)) ? 'dialog'
       : popup || raw.ariaExpanded != null ? 'menu' : null;
+    // The selected tab is the current view, not a new state.
+    if (kind === 'tab' && raw.ariaSelected === 'true') continue;
     if (kind) out.push({ kind, locator: chooseLocator(raw).locator, name: raw.name });
   }
   return out;

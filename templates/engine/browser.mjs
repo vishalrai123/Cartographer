@@ -189,6 +189,7 @@ function inPage(root, arg) {
         href: tag === 'a' ? el.getAttribute('href') ?? undefined : undefined,
         disabled: disabledOf(el), obscured: arg.obscured ? !!coverOf(el) : undefined,
         ariaExpanded: ae === 'true' || ae === 'false' ? ae : null,
+        ariaSelected: el.getAttribute('aria-selected'),
         ariaHaspopup: el.getAttribute('aria-haspopup'), ariaControls: ac,
         controlsDialog: !!tgt && (tgt.tagName === 'DIALOG' || /dialog/.test(tgt.getAttribute('role') || '')),
       });

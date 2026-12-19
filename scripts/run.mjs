@@ -30,12 +30,16 @@ function killTree(child) {
 function collect(resultsDir, allow) {
   const out = { regressions: [], allowed: [], warnings: [], newControls: 0, summary: [], candidates: [], bad: 0, rawGating: 0 };
   let names = [];
+  const seen = new Set();
   try { names = fs.readdirSync(resultsDir).filter((n) => n.endsWith('.json')).sort(); } catch { /* none */ }
   for (const n of names) {
     let r;
     try { r = JSON.parse(fs.readFileSync(path.join(resultsDir, n), 'utf8')); } catch { out.bad++; continue; }
     out.summary.push({ route: r.route, state: r.state, controls: r.controls, effects: r.effects });
-    out.candidates.push(...(r.candidates ?? []));
+    for (const c of r.candidates ?? []) {
+      const k = JSON.stringify({ kind: c.kind, name: c.name, locator: c.locator });
+      if (!seen.has(k)) { seen.add(k); out.candidates.push(c); }
+    }
     out.newControls += r.newControls ?? 0;
     out.warnings.push(...(r.warnings ?? []));
     for (const g of r.regressions ?? []) {

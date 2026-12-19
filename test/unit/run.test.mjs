@@ -234,6 +234,12 @@ test('summarize: pages capped at 10, candidates and warnings kept after', () => 
   assert.deepEqual(out.slice(-6), ['w1', 'w2', 'w3', 'w4', 'w5', 'unmapped UI file: a.js']);
 });
 
+test('candidates duplicated across results files are listed once', async () => {
+  const cand = { kind: 'menu', name: 'Options', locator: { role: 'button', name: 'Options' } };
+  const res = await runSpec(tmp(), { targets: T2, spawnFn: two([{ route: '/a', candidates: [cand] }, { route: '/b', candidates: [cand, { ...cand, name: 'Other', locator: { role: 'button', name: 'Other' } }] }], 0) });
+  assert.deepEqual(res.candidates.map((c) => c.name), ['Options', 'Other']);
+});
+
 test('formatDelta last line', () => {
   assert.equal(formatDelta({ regressions: [], warnings: [] }, 1, 3).split('\n').pop(), 'If a change is intended, ask the user before adding it to .cartographer/allow.json.');
 });

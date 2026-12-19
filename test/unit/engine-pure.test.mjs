@@ -78,6 +78,7 @@ test('stateCandidates', () => {
     { kind: 'menu', locator: { role: 'button', name: 'Options' }, name: 'Options' },
     { kind: 'dialog', locator: { id: 'e' }, name: 'Edit' },
   ]);
+  assert.deepEqual(stateCandidates([raw({ role: 'tab', name: 'Overview', ariaSelected: 'true', testId: 'tab-o', testIdUnique: true })]), []);
   assert.equal(stateCandidates([raw({ name: 'Open settings', ariaHaspopup: 'dialog' })])[0].kind, 'dialog');
   assert.equal(stateCandidates([raw({ name: 'x', ariaExpanded: 'false' })])[0].kind, 'menu');
 });
