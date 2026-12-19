@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "description": "Map what your UI does and stop AI edits from breaking it: committed Playwright contracts plus a self-healing regression gate.",
   "author": { "name": "vishalrai123" },
+  "homepage": "https://github.com/vishalrai123/Cartographer#readme",
   "repository": "https://github.com/vishalrai123/Cartographer",
-  "license": "MIT"
+  "license": "MIT",
+  "keywords": ["ui", "regression", "playwright", "testing", "frontend", "redesign"]
 }

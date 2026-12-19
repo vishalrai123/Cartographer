@@ -1,10 +1,14 @@
 # Changelog
 
-## 0.1.0 — 2026-12-18
+## 0.1.0 — 2026-12-19
 
-- `/cartographer:map`: captures controls per route and viewport (desktop, mobile) into committed Playwright contracts, with ARIA snapshots, effect probes and HAR-backed data.
-- `/cartographer:guard`: scopes a UI task to affected routes via the reverse import graph, checks before finishing, self-heals up to 3 attempts, then locks new controls.
-- Stop/SubagentStop regression gate and edit-tracking hooks (Claude Code).
+First release.
+
+- `/cartographer:map` sets up a project, then captures every control on the chosen routes at desktop and mobile widths into committed Playwright contracts. A contract holds locators, visibility, what covers each control, what clicking it does, ARIA snapshots and recorded API data (HAR). It then proposes tabs, menus and dialogs as extra states to lock.
+- `/cartographer:guard <task>` maps a UI task to the routes it affects through the reverse import graph and captures any missing contracts before editing. It records the changes the task asks for as allowed, checks the result, fixes regressions in up to 3 attempts, then re-locks the new design.
+- Automatic gate on Stop and SubagentStop. It tracks UI files edited with Edit and Write, and also through Bash or PowerShell (needs git). It checks only the affected routes and blocks with the exact list of regressions. A check that could not run is reported as "not checked", never as passed.
 - Reason codes: REMOVED, RENAMED, HIDDEN, ZERO_SIZE, DISABLED, OBSCURED, EFFECT_LOST, EFFECT_CHANGED, ARIA_DIFF, PAGE_ERROR.
-- Next.js App Router route auto-detection; other frameworks via `routes` config.
-- Setup script with GitHub Actions snippet; human re-baseline via `CARTOGRAPHER_UPDATE=1`.
+- Safe by default: mutating requests are answered locally and never sent. Secret-looking headers, cookies and query params are redacted from recorded data, and `/api/auth/` is never recorded.
+- Next.js App Router route auto-detection; other frameworks through `routes` config.
+- `setup.mjs` copies the engine into the project and prints a GitHub Actions job. Manual re-baseline with `CARTOGRAPHER_UPDATE=1`.
+- Tested on a demo site: unit, acceptance and live Claude Code smoke tests (`docs/superpowers/notes/2026-12-18-smoke.md`).
