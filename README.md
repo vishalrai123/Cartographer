@@ -15,6 +15,8 @@ Requires Node ≥ 20.
 
 ## Quick start
 
+Open Claude Code in, or below, the folder that holds `cartographer.config.json`.
+
 ```
 /cartographer:map                         # set up, pick routes, capture contracts
 /cartographer:guard redesign the pricing page with a card layout
@@ -46,7 +48,9 @@ jobs:
       - run: npx playwright test -c playwright.cartographer.config.mjs
 ```
 
-If the app is down and no `devCommand` is set, the gate reports "not checked" and never blocks.
+If the app is down and no `devCommand` is set, the gate reports "not checked" and never blocks. With `devCommand` set and the app not running, the gate starts the dev server itself; the first check can take a minute.
+
+The gate runs this repo's `devCommand` and the engine under `tests/cartographer` at the end of agent turns. Enable Cartographer only in repos you trust.
 
 ## Config reference (`cartographer.config.json`)
 

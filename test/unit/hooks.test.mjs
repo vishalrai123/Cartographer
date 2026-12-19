@@ -191,6 +191,23 @@ test('track: shell edits are picked up from git status (recent UI files only)', 
   } finally { rm(d); }
 });
 
+test('track: shell edits work when the config lives in a git subfolder; missing duration_ms uses a 60 s window', () => {
+  const top = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cart-hooks-')));
+  try {
+    const git = (...a) => spawnSync('git', ['-C', top, ...a], { encoding: 'utf8' });
+    if (git('init', '-q').status !== 0) return;
+    const d = path.join(top, 'apps', 'web');
+    fs.mkdirSync(path.join(d, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'cartographer.config.json'), '{}');
+    fs.writeFileSync(path.join(top, 'other.tsx'), 'a');
+    fs.writeFileSync(path.join(d, 'src', 'x.tsx'), 'a');
+    const t = new Date(Date.now() - 30000);
+    fs.utimesSync(path.join(d, 'src', 'x.tsx'), t, t);
+    track({ tool_name: 'Bash', cwd: d });
+    assert.deepEqual(readRun(d, 'main').files, ['src/x.tsx']);
+  } finally { rm(top); }
+});
+
 test('hooks.json tracks shell tools asynchronously', () => {
   const h = JSON.parse(fs.readFileSync(path.join(here, '..', '..', 'hooks', 'hooks.json'), 'utf8')).hooks.PostToolUse;
   const e = h.find((x) => x.matcher === 'Bash|PowerShell');

@@ -166,7 +166,7 @@ async function main() {
   }
   if (targets && !targets.length) return nothing('no targets');
   const config = loadConfig(root);
-  const locked = await withLock(root, () => runSpec(root, { mode, targets }), { waitMs: config.timeouts.gate, staleMs: config.timeouts.gate + 20000 });
+  const locked = await withLock(root, () => runSpec(root, { mode, targets, timeoutMs: config.timeouts.gate }), { waitMs: config.timeouts.gate, staleMs: config.timeouts.gate + 20000 });
   const res = locked?.locked ? { status: 'NOT_CHECKED', reason: 'another check is running' } : locked;
   if (res.status === 'NOT_CHECKED') { console.log(`Cartographer: not checked (${res.reason})`); return 2; }
   if (res.status === 'FAILED') { console.log(formatDelta(res, 1, 3)); return 1; }

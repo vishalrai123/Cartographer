@@ -9,15 +9,19 @@ function trackShell(input) {
   if (typeof input.cwd !== 'string') return;
   const root = findProjectRoot(input.cwd);
   if (!root) return;
-  const g = spawnSync('git', ['-C', root, 'status', '--porcelain', '-z', '--untracked-files=all'], { encoding: 'utf8', timeout: 5000 });
-  if (g.error || g.status !== 0) return;
+  const git = (...a) => spawnSync('git', ['-C', root, ...a], { encoding: 'utf8', timeout: 5000 });
+  const top = git('rev-parse', '--show-toplevel');
+  const g = git('status', '--porcelain', '-z', '--untracked-files=all', '--', '.');
+  if (top.error || top.status !== 0 || g.error || g.status !== 0) return;
   const config = loadConfig(root);
-  const since = Date.now() - (input.duration_ms ?? 0) - 2000;
+  const since = Date.now() - (Number.isFinite(input.duration_ms) ? input.duration_ms : 60000) - 2000;
   // shortcut: renames ("R  new\0old") list the old path as its own entry; it fails the mtime stat and is skipped
   for (const entry of g.stdout.split('\0')) {
-    const rel = entry.slice(3); // "XY path"
+    if (entry.length < 4) continue;
+    const abs = path.resolve(top.stdout.trim(), entry.slice(3)); // "XY path", relative to the git top-level
+    const rel = toRel(root, abs);
     if (!rel || !isUiFile(config, rel)) continue;
-    try { if (fs.statSync(path.join(root, rel)).mtimeMs < since) continue; } catch { continue; }
+    try { if (fs.statSync(abs).mtimeMs < since) continue; } catch { continue; }
     if (config.gate === 'guard-only' && !fs.existsSync(path.join(root, '.cartographer', 'allow.json'))) continue;
     addFile(root, input.agent_id ?? 'main', rel);
   }
