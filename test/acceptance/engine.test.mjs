@@ -180,7 +180,8 @@ test('ARIA_DIFF warns by default, gates with aria: "gate"', T, () => withProject
   fs.writeFileSync(path.join(p.root, 'cartographer.config.json'), JSON.stringify({ ...cfg, aria: 'gate' }));
   const gate = await p.check();
   assert.notEqual(gate.code, 0);
-  assert.ok(find(gate, 'root@default', 'ARIA_DIFF').every((h) => h.gating === true));
+  const gated = find(gate, 'root@default', 'ARIA_DIFF');
+  assert.ok(gated.length >= 1 && gated.every((h) => h.gating === true), dump(gate));
 }));
 
 test('CARTOGRAPHER_TARGETS filters update and check', T, () => withProject('targets', async (p) => {
@@ -192,5 +193,40 @@ test('CARTOGRAPHER_TARGETS filters update and check', T, () => withProject('targ
   const c = await p.check({ CARTOGRAPHER_TARGETS: t });
   assert.equal(c.code, 0, dump(c));
   assert.deepEqual(Object.keys(c.results), ['pricing@default']);
+}));
+
+test('settle waits for a state step that re-requests an endpoint already fetched twice on mount', T, () => withProject('settle', async (p) => {
+  assert.equal((await p.update()).code, 0);
+  assert.ok(contractOf(p.root, 'root@holdings').controls.some((c) => c.id === 'lazy-action'));
+}));
+
+test('failed capture leaves no unscrubbed HAR', T, () => withProject('har-throw', async (p) => {
+  const cfgFile = path.join(p.root, 'cartographer.config.json');
+  const cfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
+  cfg.states['/'].push({ name: 'bad', steps: [{ click: { role: 'tab', name: 'No such tab' } }] });
+  fs.writeFileSync(cfgFile, JSON.stringify(cfg));
+  const r = await p.update({ CARTOGRAPHER_TARGETS: JSON.stringify([{ route: '/', state: 'bad' }]) });
+  assert.notEqual(r.code, 0);
+  const dir = path.join(p.root, 'tests/cartographer/contracts');
+  const hars = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.har')) : [];
+  assert.ok(hars.length >= 1, 'the failed capture should still have written a HAR to scrub');
+  for (const h of hars) assert.doesNotMatch(fs.readFileSync(path.join(dir, h), 'utf8'), /set-cookie|"cookie"|secret123/i);
+}));
+
+test('weak controls are reported but never gate', T, () => withProject('weak', async (p) => {
+  assert.equal((await p.update()).code, 0);
+  assert.ok(contractOf(p.root, 'root@default').controls.filter((c) => c.weak).length >= 2);
+  mutate(p.root, 'index.html', '<button class="twin">Twin</button>', '');
+  const r = await p.check();
+  assert.equal(r.code, 0, dump(r));
+  const hit = find(r, 'root@default', 'REMOVED').filter((x) => x.control.startsWith('twin'));
+  assert.ok(hit.length >= 1 && hit.every((x) => x.gating === false), dump(r));
+}));
+
+test('a target without a contract is skipped', T, () => withProject('no-contract', async (p) => {
+  assert.equal((await p.update({ CARTOGRAPHER_TARGETS: JSON.stringify([{ route: '/pricing', state: 'default' }]) })).code, 0);
+  const r = await p.check({ CARTOGRAPHER_TARGETS: JSON.stringify([{ route: '/about', state: 'default' }, { route: '/pricing', state: 'default' }]) });
+  assert.equal(r.code, 0, dump(r));
+  assert.deepEqual(Object.keys(r.results), ['pricing@default']);
 }));
 });

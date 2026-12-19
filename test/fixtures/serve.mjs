@@ -14,6 +14,7 @@ export async function startServer(dir, { port = 0, failApi = false } = {}) {
     requests.push({ method: req.method, path: u.pathname });
     const head = { 'cache-control': 'no-store' };
     if (u.pathname.startsWith('/api/')) {
+      if (!failApi && u.pathname === '/api/lazy') await new Promise((r) => setTimeout(r, 600));
       const cookie = u.pathname.startsWith('/api/holdings') ? { 'set-cookie': 'sid=secret123; Path=/' } : {};
       res.writeHead(failApi ? 500 : 200, { ...head, ...cookie, 'content-type': 'application/json' });
       return res.end(JSON.stringify(failApi ? { error: 'down' } : u.pathname.startsWith('/api/holdings') ? HOLDINGS : { ok: true }));

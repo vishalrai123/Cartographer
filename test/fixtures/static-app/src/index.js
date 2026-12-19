@@ -27,8 +27,23 @@ function sortRows() {
   render();
 }
 
+async function lazy() {
+  const res = await fetch('/api/lazy');
+  if (!res.ok) return;
+  await res.json();
+  if (!document.getElementById('lazy-btn')) {
+    const b = document.createElement('button');
+    b.id = 'lazy-btn';
+    b.textContent = 'Lazy action';
+    document.getElementById('holdings').append(b);
+  }
+}
+// StrictMode-style double fetch on mount; the holdings tab asks again.
+for (let i = 0; i < 2; i++) fetch('/api/lazy').then((r) => r.text()); // bodies must be read to land in the HAR
+
 for (const tab of document.querySelectorAll('[role=tab]')) {
   tab.addEventListener('click', () => {
+    if (tab.dataset.panel === 'holdings') lazy();
     for (const t of document.querySelectorAll('[role=tab]')) {
       t.setAttribute('aria-selected', String(t === tab));
       document.getElementById(t.dataset.panel).hidden = t !== tab;

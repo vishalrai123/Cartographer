@@ -56,6 +56,12 @@ function scrubHarFile(file) {
   try { fs.writeFileSync(file, JSON.stringify(scrubHar(JSON.parse(fs.readFileSync(file, 'utf8'))), null, 2)); } catch { /* no HAR written */ }
 }
 
+/** Path of a Next.js router RSC navigation fetch (`GET /x?_rsc=..`, not a prefetch), else null. */
+export function rscTarget(url, baseUrl, headers = {}) {
+  if (headers['next-router-prefetch'] || !/[?&]_rsc=/.test(url)) return null;
+  return cleanUrl(url, baseUrl).replace(/#.*$/, '');
+}
+
 export function locatorFor(page, spec) {
   if (spec.role) return page.getByRole(spec.role, { name: spec.name, exact: true, includeHidden: true });
   if (spec.testId) return page.getByTestId(spec.testId);
@@ -153,7 +159,7 @@ function inPage(root, arg) {
   const disabledOf = (el) => el.matches(':disabled') || el.getAttribute('aria-disabled') === 'true';
 
   const coverOf = (el) => {
-    el.scrollIntoView({ block: 'center', inline: 'center' });
+    el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
     const r = el.getBoundingClientRect();
     const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     if (!top || top === root || top === el || el.contains(top)) return null;
@@ -196,10 +202,16 @@ function inPage(root, arg) {
 
 const INIT = () => {
   const cg = (window.__cg = { n: 0, last: Date.now(), seen: {} });
-  // The third request to the same path is treated as polling and does not hold the page "unsettled".
-  const track = (u) => {
+  // Within one settle window, the third identical request (same method + URL, cache busters ignored) is polling
+  // and does not hold the page "unsettled". Counts reset at the start of every settle().
+  const track = (u, method) => {
     let key;
-    try { key = new URL(u, location.href).pathname; } catch { key = String(u); }
+    try {
+      const url = new URL(u, location.href);
+      for (const k of ['_', 't', 'ts', '_rsc', 'v', 'cb', 'cachebust', 'timestamp']) url.searchParams.delete(k);
+      url.searchParams.sort();
+      key = `${method || 'GET'} ${url.pathname}?${url.searchParams}`;
+    } catch { key = String(u); }
     if ((cg.seen[key] = (cg.seen[key] || 0) + 1) > 2) return () => {};
     cg.n++; cg.last = Date.now();
     return () => { cg.n--; cg.last = Date.now(); };
@@ -213,20 +225,21 @@ const INIT = () => {
       const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
       if (hiding && !['GET', 'HEAD', 'OPTIONS'].includes(method)) return Promise.resolve(new Response('{}', { status: 200 }));
       if (init && init.keepalive) init = { ...init, keepalive: false }; // keepalive requests can outlive the page and escape the guard
-      const done = track(typeof input === 'string' ? input : (input && input.url) || String(input));
+      const done = track(typeof input === 'string' ? input : (input && input.url) || String(input), method);
       return f.call(this, input, init).finally(done);
     };
   }
   navigator.sendBeacon = (url, data) => { if (hiding) return true; window.fetch(url, { method: 'POST', body: data }).catch(() => {}); return true; };
   const open = XMLHttpRequest.prototype.open, send = XMLHttpRequest.prototype.send;
-  XMLHttpRequest.prototype.open = function (m, u, ...r) { this.__cgu = u; return open.call(this, m, u, ...r); };
+  XMLHttpRequest.prototype.open = function (m, u, ...r) { this.__cgu = u; this.__cgm = m; return open.call(this, m, u, ...r); };
   XMLHttpRequest.prototype.send = function (...a) {
-    this.addEventListener('loadend', track(this.__cgu));
+    this.addEventListener('loadend', track(this.__cgu, this.__cgm));
     return send.apply(this, a);
   };
 };
 
 async function settle(page, ms) {
+  await page.evaluate(() => { if (window.__cg) window.__cg.seen = {}; }).catch(() => {});
   await page.waitForFunction(() => !window.__cg || (window.__cg.n === 0 && Date.now() - window.__cg.last >= 500),
     null, { timeout: ms, polling: 100 }).catch(() => {});
   await page.evaluate(() => document.fonts.ready).catch(() => {});
@@ -311,7 +324,8 @@ export async function probeEffect(context, baseUrl, route, steps, control, opts 
   if (fx.safeOnly && fx.deny && new RegExp(fx.deny, 'i').test(name)) return { kind: 'skipped', why: 'deny' };
   if ((opts.probeIndex ?? 0) >= (fx.maxPerRoute ?? 40)) return { kind: 'skipped', why: 'max-per-route' };
   const exp = opts.expected;
-  const idleMs = opts.idleMs ?? (exp && !(exp.kind === 'dom' && exp.change === 'mutation') ? 400 : 1000);
+  const idleMs = opts.idleMs ?? 1000; // identical at capture and check, or slow background requests are filtered in one and not the other
+  const domFirst = !!exp && exp.kind !== 'request';
 
   const { page } = await openState(context, baseUrl, route, steps, opts);
   try {
@@ -337,7 +351,10 @@ export async function probeEffect(context, baseUrl, route, steps, control, opts 
     const norm = (u) => normalizeUrl(u, baseUrl).replace(/#.*$/, '');
     const before = { url: norm(page.url()), dialogs: await countDialogs(page), expanded: await loc.getAttribute('aria-expanded') };
     let req = null;
+    let rsc = null;
     const onReq = (r) => {
+      const t = rscTarget(r.url(), baseUrl, r.headers());
+      if (t) { rsc ??= t; return; }
       if (!req && isReq(r) && !idle.has(sig(r))) req = { kind: 'request', method: r.method(), url: cleanUrl(r.url(), baseUrl) };
     };
     page.on('request', onReq);
@@ -348,17 +365,19 @@ export async function probeEffect(context, baseUrl, route, steps, control, opts 
     while (Date.now() - t0 < 1000) {
       await page.waitForTimeout(50);
       if (req && !seenAt) seenAt = Date.now();
-      if (seenAt && Date.now() - seenAt >= 200) break; // give a navigation after the request a moment to show
+      if (seenAt && !domFirst && Date.now() - seenAt >= 200) break; // give a navigation after the request a moment to show
     }
     page.off('request', onReq);
     const now = norm(page.url());
     if (now !== before.url) return { kind: 'url', value: cleanUrl(page.url(), baseUrl).replace(/#.*$/, '') };
-    if (req) return req;
+    if (rsc) return { kind: 'url', value: rsc }; // Next router.push: an RSC fetch is a navigation, whatever the commit timing
+    if (req && !domFirst) return req;
     try {
       if ((await countDialogs(page)) > before.dialogs) return { kind: 'dom', change: 'dialog' };
       if (before.expanded !== null && (await loc.getAttribute('aria-expanded', { timeout: 1000 })) !== before.expanded) return { kind: 'dom', change: 'expanded' };
       if (!noisy && (await page.evaluate(() => window.__cgM)) > 0) return { kind: 'dom', change: 'mutation' };
     } catch { /* page navigated away or changed under us: treat as no observable effect */ }
+    if (req) return req;
     return { kind: 'none' };
   } finally {
     await page.close().catch(() => {});
@@ -439,10 +458,10 @@ export async function capture(browser, config, target, opts = {}) {
       await page.close();
       perVp[vp] = raws.map((raw) => ({ raw, ...chooseLocator(raw) }));
     } finally {
-      await context.close(); // flushes the HAR
+      await context.close(); // flushes the HAR, also when the try above threw
+      const har = path.join(config.contractsDir, `${s}.${vp}.har`);
+      if (fs.existsSync(har)) scrubHarFile(har);
     }
-    const har = path.join(config.contractsDir, `${s}.${vp}.har`);
-    if (fs.existsSync(har)) scrubHarFile(har);
   }
   const candidates = stateCandidates(perVp[fxVp].map((x) => x.raw));
   let idx = 0;

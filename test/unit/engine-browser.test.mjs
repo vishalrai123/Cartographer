@@ -8,7 +8,7 @@ test('engine slug matches scripts slug', () => {
   assert.equal(engineSlug('/', 'default'), 'root@default');
 });
 
-import { scrubHar, cleanUrl } from '../../templates/engine/browser.mjs';
+import { scrubHar, cleanUrl, rscTarget } from '../../templates/engine/browser.mjs';
 
 test('scrubHar removes credential headers and cookie arrays, keeps the rest', () => {
   const har = { log: { entries: [{
@@ -25,4 +25,11 @@ test('scrubHar removes credential headers and cookie arrays, keeps the rest', ()
 test('cleanUrl strips cache busters only', () => {
   assert.equal(cleanUrl('http://h:1/api/p?_=123&a=1&ts=5', 'http://h:1'), '/api/p?a=1');
   assert.equal(cleanUrl('http://h:1/api/p?_rsc=x', 'http://h:1'), '/api/p');
+});
+
+test('rscTarget: router RSC fetch is a navigation, prefetch and plain fetches are not', () => {
+  assert.equal(rscTarget('http://h:1/target?_rsc=abc12', 'http://h:1'), '/target');
+  assert.equal(rscTarget('http://h:1/target?a=1&_rsc=x', 'http://h:1'), '/target?a=1');
+  assert.equal(rscTarget('http://h:1/target?_rsc=x', 'http://h:1', { 'next-router-prefetch': '1' }), null);
+  assert.equal(rscTarget('http://h:1/api/x', 'http://h:1'), null);
 });
