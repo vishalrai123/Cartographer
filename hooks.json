@@ -1,0 +1,11 @@
+{
+  "cartographer": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file|run_command",
+        "hooks": [{ "type": "command", "command": "node ./hooks/agy.mjs track", "timeout": 10 }]
+      }
+    ],
+    "Stop": [{ "type": "command", "command": "node ./hooks/agy.mjs stop", "timeout": 180 }]
+  }
+}
