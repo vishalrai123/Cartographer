@@ -29,7 +29,7 @@ Mutating requests (POST, PUT, PATCH, DELETE, beacons) are never sent. They are a
 
 ## Requirements
 
-- Claude Code
+- Claude Code, or Google Antigravity (experimental, see below)
 - Node.js 20 or later
 - In the project you protect: `@playwright/test` and Chromium. `/cartographer:map` offers to install them: `npm i -D @playwright/test` and `npx playwright install chromium`.
 - git, for tracking edits made through Bash or PowerShell. Edits made with Claude's Edit and Write tools are tracked without it.
@@ -38,6 +38,8 @@ Mutating requests (POST, PUT, PATCH, DELETE, beacons) are never sent. They are a
 Route auto-detection covers the Next.js App Router. For any other framework, list the pages and their entry files in the config (see `routes`).
 
 ## Install
+
+### Claude Code
 
 Inside Claude Code:
 
@@ -59,6 +61,29 @@ Restart Claude Code afterwards. `/plugin` should then list `cartographer`, and `
 | Update | `claude plugin marketplace update cartographer`, then `claude plugin update cartographer@cartographer` (restart to apply) |
 | Turn off for now | `claude plugin disable cartographer@cartographer` |
 | Remove | `claude plugin uninstall cartographer@cartographer` |
+
+### Antigravity (experimental)
+
+The same repository is also an Antigravity plugin: `.antigravity-plugin/plugin.json`, native `hooks.json` and the same `skills/`. With the Antigravity CLI:
+
+```
+agy plugin install https://github.com/vishalrai123/Cartographer
+```
+
+If your `agy` version installs only from a local folder, clone the repo first and run `agy plugin install ./Cartographer`. Without the CLI, clone it straight into Antigravity's global plugin folder and restart Antigravity:
+
+```
+git clone https://github.com/vishalrai123/Cartographer ~/.gemini/config/plugins/cartographer
+```
+
+Then ask the agent to use the `map` skill, and later the `guard` skill, just as in Claude Code. Differences from Claude Code:
+
+- The gate runs when the top-level conversation stops. Antigravity has no subagent-stop event, so a subagent's edits are checked when the main conversation finishes.
+- Only regressions are shown, because they keep the agent working. Antigravity's Stop hook has no channel for the "passed" and "not checked" notices, so those go to the hook log (stderr).
+- Edits through `run_command` are tracked by `git status` with a 60 s window, because Antigravity reports no command duration.
+- Verified by running the hook commands through `cmd.exe` with Antigravity's documented hook input. Not yet verified in a live Antigravity session.
+
+To remove it, run `agy plugin uninstall cartographer`, or delete `~/.gemini/config/plugins/cartographer`.
 
 ## Quick start
 
@@ -222,7 +247,7 @@ Controls without a stable locator (no unique role and name, test id or id) are s
 - Reads made over POST (including GraphQL) get `200 {}`, so pages that load data that way show empty data in both capture and check.
 - A control that was already covered at capture time hides a new, different overlay on it.
 - Two Claude sessions in the same repo share one list of tracked edits.
-- The hooks need Claude Code. Other agents can still run the CI test.
+- The hooks run in Claude Code and, experimentally, in Antigravity. Other agents can still run the CI test.
 - Not yet run on a production Next.js app; v0.1 was tested on a demo site (see `docs/superpowers/notes/2026-12-18-smoke.md`).
 
 ## Development
@@ -241,7 +266,8 @@ To try the plugin from a checkout without installing it: `claude --plugin-dir <p
 | Path | What |
 |---|---|
 | `skills/` | `/cartographer:map` and `/cartographer:guard` |
-| `hooks/` | `track.mjs` records edited UI files; `gate.mjs` runs the check on Stop and SubagentStop |
+| `hooks/` | `track.mjs` records edited UI files; `gate.mjs` runs the check on Stop and SubagentStop; `agy.mjs` adapts both to Antigravity |
+| `.claude-plugin/`, `.antigravity-plugin/`, `hooks.json` | Claude Code manifests; Antigravity manifest and native hooks |
 | `scripts/` | `setup.mjs`, `scope.mjs` (import graph → routes), `run.mjs` (runs and reports checks), `lib/` |
 | `templates/` | the engine and Playwright config copied into user projects |
 | `test/` | unit, acceptance, perf and smoke tests; the fixture app |

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Experimental Google Antigravity support: `.antigravity-plugin/plugin.json`, a native `hooks.json` (PostToolUse on `write_file|edit_file|run_command`, plus Stop with a 180 s timeout) and the `hooks/agy.mjs` adapter. Skills resolve the plugin folder in both agents.
+
 ## 0.1.0 — 2026-12-19
 
 First release.
