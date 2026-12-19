@@ -163,3 +163,12 @@ test('CLI runs with a lowercased drive letter on win32', { skip: process.platfor
     assert.deepEqual(JSON.parse(r.stdout).routes, ['/', '/blog/hello', '/dash', '/pricing']);
   } finally { rm(root); }
 });
+
+test('test files, typings and route handlers never widen scope', () => {
+  const root = copyFixture('scope-ignored');
+  try {
+    const s = computeScope(root, ['src/a.test.tsx', 'src/b.spec.ts', 'src/types.d.ts', 'src/app/api/x/route.ts'], loadConfig(root), { ts: null });
+    assert.deepEqual(s.targets, []);
+    assert.deepEqual(s.unmappedUi, []);
+  } finally { rm(root); }
+});

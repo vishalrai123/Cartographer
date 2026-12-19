@@ -30,7 +30,7 @@ export function addFile(root, key, rel) {
 }
 
 const allowFile = (root) => path.join(dir(root), 'allow.json');
-export const readAllow = (root) => readJson(allowFile(root), []);
+export const readAllow = (root) => { const a = readJson(allowFile(root), []); return Array.isArray(a) ? a.filter((x) => x && typeof x === 'object') : []; };
 export const writeAllow = (root, allow) => writeJson(root, allowFile(root), allow);
 export const clearAllow = (root) => fs.rmSync(allowFile(root), { force: true });
 

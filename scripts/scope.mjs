@@ -19,12 +19,15 @@ function readContracts(root, config) {
   return out;
 }
 
+const NOT_ROUTE_SOURCE = /(\.(test|spec)\.[^/]+|\.d\.ts|(^|\/)route\.[tj]s)$/;
+
 export function computeScope(root, relFiles, config, opts = {}) {
   const { entries, warnings } = collectRoutes(root, config);
   const { importers } = buildGraph(root, opts);
   const routes = new Set();
   const unmappedUi = [];
   for (const file of relFiles) {
+    if (NOT_ROUTE_SOURCE.test(file)) continue; // tests, typings, API route handlers never widen scope
     const seen = new Set([file]);
     const queue = [file];
     let reached = false;

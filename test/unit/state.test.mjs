@@ -104,3 +104,15 @@ test('readRun ignores wrong-shaped state; addFile recovers', () => {
     assert.deepEqual(fs.readdirSync(path.join(d, '.cartographer')), ['run-k.json']);
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
+
+test('readAllow ignores wrong-shaped allow.json so regressions still gate', () => {
+  const d = tmp();
+  try {
+    fs.mkdirSync(path.join(d, '.cartographer'));
+    const f = path.join(d, '.cartographer', 'allow.json');
+    for (const bad of ['{"allow":[{"control":"x","change":"removed"}]}', '[null]', '["x", 3]', 'nope']) {
+      fs.writeFileSync(f, bad);
+      assert.deepEqual(readAllow(d), [], bad);
+    }
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});

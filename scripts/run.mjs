@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { spawn, spawnSync } from 'node:child_process';
 import { isMain } from './lib/main.mjs';
 import { loadConfig, toRel } from './lib/config.mjs';
-import { readAllow, readRun, clearRun } from './lib/state.mjs';
+import { readAllow, readRun, clearRun, withLock } from './lib/state.mjs';
 
 const NOT_INSTALLED = 'Playwright is not installed in this project; run /cartographer:map';
 const empty = (status, reason) => ({ status, regressions: [], allowed: [], warnings: [], newControls: 0, summary: [], candidates: [], reason });
@@ -165,7 +165,9 @@ async function main() {
     }
   }
   if (targets && !targets.length) return nothing('no targets');
-  const res = await runSpec(root, { mode, targets });
+  const config = loadConfig(root);
+  const locked = await withLock(root, () => runSpec(root, { mode, targets }), { waitMs: config.timeouts.gate, staleMs: config.timeouts.gate + 20000 });
+  const res = locked?.locked ? { status: 'NOT_CHECKED', reason: 'another check is running' } : locked;
   if (res.status === 'NOT_CHECKED') { console.log(`Cartographer: not checked (${res.reason})`); return 2; }
   if (res.status === 'FAILED') { console.log(formatDelta(res, 1, 3)); return 1; }
   console.log(summarize(res, mode, scopeLines));

@@ -108,6 +108,24 @@ test('decide: NOT_CHECKED notifies once', async () => {
   } finally { rm(d); }
 });
 
+test('decide: timeout / playwright failure clears the run; unreachable keeps it', async () => {
+  for (const reason of ['timeout', 'playwright failed for /: boom']) {
+    const d = tmp({});
+    try {
+      addFile(d, 'main', 'a.js');
+      const o = JSON.parse((await decide(gateIn(d), stubDeps([{ status: 'NOT_CHECKED', reason }]))).stdout);
+      assert.match(o.systemMessage, /not checked/);
+      assert.equal(readRun(d, 'main'), null);
+    } finally { rm(d); }
+  }
+  const d = tmp({});
+  try {
+    addFile(d, 'main', 'a.js');
+    await decide(gateIn(d), stubDeps([{ status: 'NOT_CHECKED', reason: 'could not reach http://x' }]));
+    assert.equal(readRun(d, 'main').notified, true);
+  } finally { rm(d); }
+});
+
 test('decide: Stop ignores subagent runs, SubagentStop checks them', async () => {
   const d = tmp({});
   try {
@@ -141,6 +159,44 @@ test('decide: malformed config never blocks', async () => {
     assert.match(o.systemMessage, /^Cartographer: cartographer\.config\.json/);
     assert.equal(o.decision, undefined);
   } finally { rm(d); }
+});
+
+test('decide: malformed config is reported even with no run recorded', async () => {
+  const d = tmp('{ nope');
+  try {
+    const o = JSON.parse((await decide(gateIn(d), stubDeps([]))).stdout);
+    assert.match(o.systemMessage, /^Cartographer: cartographer\.config\.json/);
+  } finally { rm(d); }
+});
+
+test('track: shell edits are picked up from git status (recent UI files only)', () => {
+  const d = tmp({});
+  try {
+    const git = (...a) => spawnSync('git', ['-C', d, ...a], { encoding: 'utf8' });
+    if (git('init', '-q').status !== 0) return; // no git on this machine
+    git('config', 'user.email', 't@t'); git('config', 'user.name', 't');
+    fs.mkdirSync(path.join(d, 'src'));
+    for (const f of ['src/old.js', 'src/new.js', 'notes.txt']) fs.writeFileSync(path.join(d, f), 'a');
+    git('add', '-A'); git('commit', '-qm', 'init');
+    for (const f of ['src/old.js', 'src/new.js', 'notes.txt']) fs.appendFileSync(path.join(d, f), 'b');
+    const old = new Date(Date.now() - 600000);
+    fs.utimesSync(path.join(d, 'src/old.js'), old, old);
+    for (const tool_name of ['Bash', 'PowerShell']) {
+      track({ tool_name, cwd: d, duration_ms: 1000 });
+      assert.deepEqual(readRun(d, 'main').files, ['src/new.js']);
+      fs.rmSync(path.join(d, '.cartographer', 'run-main.json'));
+    }
+    const nogit = tmp({});
+    try { track({ tool_name: 'Bash', cwd: nogit }); assert.equal(readRun(nogit, 'main'), null); } finally { rm(nogit); }
+  } finally { rm(d); }
+});
+
+test('hooks.json tracks shell tools asynchronously', () => {
+  const h = JSON.parse(fs.readFileSync(path.join(here, '..', '..', 'hooks', 'hooks.json'), 'utf8')).hooks.PostToolUse;
+  const e = h.find((x) => x.matcher === 'Bash|PowerShell');
+  assert.equal(e.hooks[0].async, true);
+  assert.equal(e.hooks[0].timeout, 10);
+  assert.match(e.hooks[0].command, /track\.mjs/);
 });
 
 test('gate.mjs spawned without config exits 0 silently', () => {

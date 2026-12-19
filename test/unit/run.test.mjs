@@ -282,3 +282,18 @@ test('CLI --mode check --clear-run keeps the run when the check does not pass', 
   assert.equal(r.status, 2, r.stdout + r.stderr); // baseUrl unreachable -> not checked
   assert.ok(fs.existsSync(path.join(root, '.cartographer', 'run-main.json')));
 });
+
+test('CLI update --from-run all + --files unions both, reaches the runner, clears only on success', () => {
+  const root = cliProject();
+  fs.mkdirSync(path.join(root, '.cartographer'));
+  const runFile = path.join(root, '.cartographer', 'run-main.json');
+  fs.writeFileSync(runFile, JSON.stringify({ files: ['README.md'] }));
+  // src/x.js comes from --files only; it reaches /x, so the update is attempted (baseUrl unreachable -> exit 2, run kept)
+  let r = cli(['--root', root, '--mode', 'update', '--from-run', 'all', '--files', 'src/x.js', '--clear-run', 'all']);
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.ok(fs.existsSync(runFile));
+  // nothing reaches a route: no-op, and the run is cleared
+  r = cli(['--root', root, '--mode', 'update', '--from-run', 'all', '--files', 'docs/a.md', '--clear-run', 'all']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(fs.existsSync(runFile), false);
+});

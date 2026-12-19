@@ -23,10 +23,12 @@ export async function decide(input, deps = {}) {
     if (!root) return { stdout: null };
     if (input.hook_event_name === 'Stop' && input.agent_id) return { stdout: null };
     const key = input.agent_id ?? 'main';
+    const config = loadConfig(root); // before readRun: a malformed config is reported on every Stop
     const run = readRun(root, key);
     if (!run || !run.files.length) return { stdout: null };
 
-    const config = loadConfig(root);
+    const t0 = Date.now();
+    const gateMs = Math.min(config.timeouts.gate, 150000);
     const d = await defaults(deps);
     const scope = d.computeScope(root, run.files, config);
     if (!scope.targets.length) { clearRun(root, key); return { stdout: null }; }
@@ -41,7 +43,8 @@ export async function decide(input, deps = {}) {
       return msg(`Cartographer: no contract yet for ${missing.join(', ')}; run /cartographer:map to protect them.`);
     }
 
-    const res = await withLock(root, () => d.runSpec(root, { mode: 'check', targets: checked, timeoutMs: config.timeouts.gate }), { waitMs: Math.max(0, 170000 - config.timeouts.gate), staleMs: config.timeouts.gate + 20000 }) // stay under the 180s hook timeout;
+    // whole hook stays under its 180s timeout: the run gets what is left of 170s after lock wait and scope
+    const res = await withLock(root, () => d.runSpec(root, { mode: 'check', targets: checked, timeoutMs: Math.max(1000, Math.min(gateMs, 170000 - (Date.now() - t0))) }), { waitMs: Math.max(0, 170000 - gateMs - (Date.now() - t0)), staleMs: gateMs + 20000 });
     const result = res?.locked ? { status: 'NOT_CHECKED', reason: 'another check is running' } : res;
     const withNote = (m) => (m.systemMessage ? { systemMessage: noteFor(m.systemMessage) } : m);
 
@@ -61,6 +64,10 @@ export async function decide(input, deps = {}) {
       }
       clearRun(root, key);
       return { stdout: JSON.stringify(withNote({ systemMessage: `Cartographer: still failing after ${MAX} fix attempts. Details: .cartographer/last-delta.json` })) };
+    }
+    if (result.reason === 'timeout' || String(result.reason).startsWith('playwright failed')) {
+      clearRun(root, key); // else every later turn pays the full timeout again
+      return { stdout: JSON.stringify(withNote({ systemMessage: `Cartographer: regressions not checked (${result.reason}).` })) };
     }
     if (!run.notified) {
       run.notified = true;
