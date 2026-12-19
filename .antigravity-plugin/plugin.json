@@ -2,16 +2,25 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "cartographer",
   "displayName": "Cartographer",
-  "version": "0.1.0",
-  "description": "Map what your UI does and stop AI edits from breaking it: committed Playwright contracts plus a self-healing regression gate.",
+  "version": "0.2.0",
+  "description": "Let AI agents redesign your UI without breaking it: committed Playwright contracts and a self-healing regression gate for Claude Code and Antigravity.",
   "logo": ".claude-plugin/icon.png",
   "suggestedPrompts": [
     "Map this app's pages with Cartographer",
     "Redesign this page without breaking existing features"
   ],
-  "author": { "name": "vishalrai123" },
-  "homepage": "https://github.com/vishalrai123/Cartographer#readme",
+  "author": {
+    "name": "vishalrai123"
+  },
+  "homepage": "https://vishalrai123.github.io/Cartographer/",
   "repository": "https://github.com/vishalrai123/Cartographer",
   "license": "MIT",
-  "keywords": ["ui", "regression", "playwright", "testing", "frontend", "redesign"]
+  "keywords": [
+    "ui",
+    "regression",
+    "playwright",
+    "testing",
+    "frontend",
+    "redesign"
+  ]
 }

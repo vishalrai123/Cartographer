@@ -3,12 +3,12 @@
   "owner": {
     "name": "vishalrai123"
   },
-  "description": "Map what your UI does and stop AI edits from breaking it: committed Playwright contracts plus a self-healing regression gate.",
+  "description": "Let AI agents redesign your UI without breaking it: committed Playwright contracts and a self-healing regression gate for Claude Code and Antigravity.",
   "plugins": [
     {
       "name": "cartographer",
       "source": "./",
-      "description": "Map what your UI does and stop AI edits from breaking it: committed Playwright contracts plus a self-healing regression gate."
+      "description": "Let AI agents redesign your UI without breaking it: committed Playwright contracts and a self-healing regression gate for Claude Code and Antigravity."
     }
   ]
 }

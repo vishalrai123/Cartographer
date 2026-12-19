@@ -1,8 +1,47 @@
 {
-  "name": "cartographer",
-  "version": "0.1.0",
-  "private": true,
+  "name": "@vishalrai123/cartographer",
+  "version": "0.2.0",
+  "description": "Let AI agents redesign your UI without breaking it: committed Playwright contracts and a self-healing regression gate for Claude Code and Antigravity.",
   "type": "module",
+  "bin": {
+    "cartographer": "bin/cartographer.mjs"
+  },
+  "files": [
+    ".claude-plugin",
+    ".antigravity-plugin",
+    "bin",
+    "hooks",
+    "hooks.json",
+    "scripts",
+    "skills",
+    "templates",
+    "CHANGELOG.md"
+  ],
+  "keywords": [
+    "claude-code",
+    "claude-code-plugin",
+    "antigravity",
+    "ai-agents",
+    "ui",
+    "regression-testing",
+    "playwright",
+    "frontend",
+    "redesign",
+    "visual-regression"
+  ],
+  "author": "vishalrai123",
+  "license": "MIT",
+  "homepage": "https://vishalrai123.github.io/Cartographer/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vishalrai123/Cartographer.git"
+  },
+  "bugs": {
+    "url": "https://github.com/vishalrai123/Cartographer/issues"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
   "engines": {
     "node": ">=20"
   },
