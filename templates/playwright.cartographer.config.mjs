@@ -12,6 +12,7 @@ export default defineConfig({
   fullyParallel: true,
   timeout: 180000,
   reporter: 'line',
+  outputDir: '.cartographer/test-results',
   use: { baseURL: baseUrl, storageState: cfg.auth?.storageState || undefined },
   webServer: cfg.devCommand
     ? { command: cfg.devCommand, url: baseUrl, reuseExistingServer: true, timeout: 120000, env: cfg.env }

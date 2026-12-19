@@ -13,7 +13,7 @@ const JS_OR_HASH = /^(javascript:|#)/i;
 const usableHref = (h) => h != null && !JS_OR_HASH.test(String(h).trim());
 const BUSTERS = new Set(['_', 't', 'ts', '_rsc', 'v', 'cb', 'cachebust', 'timestamp']);
 const maskDigits = (m) => m.replace(/\d+/g, '#');
-const SECRET_HEADERS = new Set(['cookie', 'authorization', 'proxy-authorization', 'set-cookie', 'x-api-key']);
+const SECRET_NAME = /cookie|auth|token|secret|session|csrf|api[-_]?key/i;
 const isMutating = (m) => !['GET', 'HEAD', 'OPTIONS'].includes(m);
 const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const attrEsc = (s) => String(s).replace(/["\\]/g, '\\$&');
@@ -36,7 +36,9 @@ export function cleanUrl(u, baseUrl) {
   return n.slice(0, i) + (out ? `?${out}` : '');
 }
 
-/** Remove credentials from a parsed HAR (request/response headers and cookie arrays). */
+const redactQuery = (u) => u.replace(/([?&])([^=&#]*)=([^&#]*)/g, (m, sep, k) => (SECRET_NAME.test(k) ? `${sep}${k}=redacted` : m));
+
+/** Remove credentials from a parsed HAR (secret-named headers, cookie arrays, secret-named query params). */
 export function scrubHar(har) {
   const walk = (n) => {
     if (Array.isArray(n)) return n.map(walk);
@@ -44,7 +46,9 @@ export function scrubHar(har) {
     const o = {};
     for (const [k, v] of Object.entries(n)) {
       if (k === 'cookies' && Array.isArray(v)) o[k] = [];
-      else if (k === 'headers' && Array.isArray(v)) o[k] = v.filter((h) => !SECRET_HEADERS.has(String(h?.name).toLowerCase())).map(walk);
+      else if (k === 'headers' && Array.isArray(v)) o[k] = v.filter((h) => !SECRET_NAME.test(String(h?.name))).map(walk);
+      else if (k === 'queryString' && Array.isArray(v)) o[k] = v.map((q) => (SECRET_NAME.test(String(q?.name)) ? { ...q, value: 'redacted' } : q));
+      else if (k === 'url' && typeof v === 'string') o[k] = redactQuery(v);
       else o[k] = walk(v);
     }
     return o;
@@ -52,8 +56,9 @@ export function scrubHar(har) {
   return walk(har);
 }
 
-function scrubHarFile(file) {
-  try { fs.writeFileSync(file, JSON.stringify(scrubHar(JSON.parse(fs.readFileSync(file, 'utf8'))), null, 2)); } catch { /* no HAR written */ }
+export function scrubHarFile(file) {
+  try { fs.writeFileSync(file, JSON.stringify(scrubHar(JSON.parse(fs.readFileSync(file, 'utf8'))), null, 2)); }
+  catch { fs.rmSync(file, { force: true }); } // unparseable HAR is never left raw (it may hold secrets)
 }
 
 /** Path of a Next.js router RSC navigation fetch (`GET /x?_rsc=..`, not a prefetch), else null. */
@@ -287,7 +292,7 @@ export async function installData(context, config, slugName, vp, mode) {
   const origins = [reEsc(new URL(config.baseUrl).origin), ...hosts.map((h) => `https?://${h}`)].join('|');
   // Known page routes are documents, not data: keep them out of the HAR.
   const pages = ['', ...(config.pages ?? []).map((p) => reEsc(p.replace(/^\/+|\/+$/g, '')))].filter((p, i) => i === 0 || p);
-  const re = new RegExp(`^(?:${origins})/(?!_next/|@vite/|node_modules/)(?!(?:${pages.join('|')})/?(?:[?#]|$))(?!.*\\.(?:${STATIC_EXT})(?:[?#]|$))`);
+  const re = new RegExp(`^(?:${origins})/(?!_next/|@vite/|node_modules/|api/auth/)(?!(?:${pages.join('|')})/?(?:[?#]|$))(?!.*\\.(?:${STATIC_EXT})(?:[?#]|$))`);
   fs.mkdirSync(config.contractsDir, { recursive: true });
   await context.routeFromHAR(file, { update, notFound: 'fallback', url: re, updateContent: 'embed', updateMode: 'minimal' });
   // Replay must never serve documents or static assets from the HAR.
@@ -458,9 +463,11 @@ export async function capture(browser, config, target, opts = {}) {
       await page.close();
       perVp[vp] = raws.map((raw) => ({ raw, ...chooseLocator(raw) }));
     } finally {
-      await context.close(); // flushes the HAR, also when the try above threw
-      const har = path.join(config.contractsDir, `${s}.${vp}.har`);
-      if (fs.existsSync(har)) scrubHarFile(har);
+      try { await context.close(); } // flushes the HAR, also when the try above threw
+      finally {
+        const har = path.join(config.contractsDir, `${s}.${vp}.har`);
+        if (fs.existsSync(har)) scrubHarFile(har);
+      }
     }
   }
   const candidates = stateCandidates(perVp[fxVp].map((x) => x.raw));
@@ -545,7 +552,9 @@ export async function check(browser, config, contract, ariaByVp, opts = {}) {
         catch (e) {
           const lines = String(e.message).replace(/\u001b\[[0-9;]*m/g, '').split('\n');
           const diff = lines.filter((l) => /^\s*[-+] /.test(l));
-          add(vp, 'ARIA_DIFF', null, (diff.length ? diff : lines.filter((l) => l.trim())).slice(0, 10).join('\n'), config.aria === 'gate');
+          const stale = contract.playwright && contract.playwright !== 'unknown' && contract.playwright !== playwrightVersion();
+          if (stale) warn(`contract captured with Playwright ${contract.playwright}, running ${playwrightVersion()}: ARIA diffs are not gating; re-capture with /cartographer:map`);
+          add(vp, 'ARIA_DIFF', null, (diff.length ? diff : lines.filter((l) => l.trim())).slice(0, 10).join('\n'), config.aria === 'gate' && !stale);
         }
       }
       for (const raw of await collectControls(page, { skip: knownRoleName })) {

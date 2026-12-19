@@ -8,7 +8,7 @@ test('engine slug matches scripts slug', () => {
   assert.equal(engineSlug('/', 'default'), 'root@default');
 });
 
-import { scrubHar, cleanUrl, rscTarget } from '../../templates/engine/browser.mjs';
+import { scrubHar, scrubHarFile, cleanUrl, rscTarget } from '../../templates/engine/browser.mjs';
 
 test('scrubHar removes credential headers and cookie arrays, keeps the rest', () => {
   const har = { log: { entries: [{
@@ -32,4 +32,29 @@ test('rscTarget: router RSC fetch is a navigation, prefetch and plain fetches ar
   assert.equal(rscTarget('http://h:1/target?a=1&_rsc=x', 'http://h:1'), '/target?a=1');
   assert.equal(rscTarget('http://h:1/target?_rsc=x', 'http://h:1', { 'next-router-prefetch': '1' }), null);
   assert.equal(rscTarget('http://h:1/api/x', 'http://h:1'), null);
+});
+
+test('scrubHar redacts secret-named headers, request.url and queryString params', () => {
+  const har = { log: { entries: [{
+    request: { url: 'http://x/api?token=abc&page=2&API_KEY=k', queryString: [{ name: 'token', value: 'abc' }, { name: 'page', value: '2' }],
+      headers: [{ name: 'X-CSRF-Token', value: 'c' }, { name: 'x-session-id', value: 's' }, { name: 'X-Secret', value: 'z' }, { name: 'Accept', value: '*/*' }] },
+    response: { headers: [{ name: 'content-type', value: 'json' }], content: { text: '{}' } },
+  }] } };
+  const out = scrubHar(har).log.entries[0];
+  assert.equal(out.request.url, 'http://x/api?token=redacted&page=2&API_KEY=redacted');
+  assert.deepEqual(out.request.queryString, [{ name: 'token', value: 'redacted' }, { name: 'page', value: '2' }]);
+  assert.deepEqual(out.request.headers, [{ name: 'Accept', value: '*/*' }]);
+});
+
+test('scrubHarFile deletes an unparseable HAR instead of leaving it raw', async () => {
+  const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'cart-har-'));
+  try {
+    const bad = path.join(d, 'a.har'), good = path.join(d, 'b.har');
+    fs.writeFileSync(bad, '{"log": cookie=secret');
+    fs.writeFileSync(good, JSON.stringify({ log: { entries: [{ request: { headers: [{ name: 'Cookie', value: 'x' }] } }] } }));
+    scrubHarFile(bad); scrubHarFile(good);
+    assert.equal(fs.existsSync(bad), false);
+    assert.deepEqual(JSON.parse(fs.readFileSync(good, 'utf8')).log.entries[0].request.headers, []);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
