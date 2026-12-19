@@ -90,7 +90,7 @@ if (!values['skip-publish'] && token) {
   const npmrc = path.join(ROOT, '.npmrc.release.tmp');
   fs.writeFileSync(npmrc, `//npm.pkg.github.com/:_authToken=${token}\n@vishalrai123:registry=https://npm.pkg.github.com\n`, 'utf8');
   try {
-    run('npm', ['publish', '--userconfig', npmrc]);
+    run('npm', ['publish', '--userconfig', '.npmrc.release.tmp']);
     published = 'ok';
   } finally {
     fs.rmSync(npmrc, { force: true });
