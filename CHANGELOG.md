@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0 — 2026-12-19
+
+First public documented release. No functional changes to Cartographer's engine, hooks, or CLI.
+
+- Added cropped watermark-free Cartographer logo and square icon (`docs/assets/cartographer-logo.png`, `docs/assets/cartographer-icon.png`, `.claude-plugin/icon.png`).
+- Replaced Mermaid diagrams in `README.md` and `docs/index.html` with validated Archify architecture, workflow, and sequence SVGs plus interactive HTML views (`docs/diagrams/`).
+- Added a crisp SVG token-savings chart (`docs/diagrams/token-savings.svg`).
+- Tightened and polished `README.md` and redesigned `docs/index.html` around the dark-navy and teal visual identity.
+- Added low-context release automation (`skills/release/SKILL.md` and `scripts/release.mjs`) to bump versions, test, tag, publish to GitHub Packages, and create GitHub Releases in one command.
+
 ## 0.2.0 — 2026-12-19
 
 - npm package `@vishalrai123/cartographer` (GitHub Packages, or `npm install -g github:vishalrai123/Cartographer`) with a `cartographer` CLI: `install claude`, `install antigravity`, `setup`, `run`, `scope`.

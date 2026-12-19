@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "cartographer",
   "displayName": "Cartographer",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "Let AI agents redesign your UI without breaking it: committed Playwright contracts and a self-healing regression gate for Claude Code and Antigravity.",
   "logo": ".claude-plugin/icon.png",
   "suggestedPrompts": [

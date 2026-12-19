@@ -10,7 +10,7 @@ const read = (p) => JSON.parse(readFileSync(path.join(root, p), 'utf8'));
 test('plugin.json declares name, version and description', () => {
   const plugin = read('.claude-plugin/plugin.json');
   assert.equal(plugin.name, 'cartographer');
-  assert.equal(plugin.version, '0.2.0');
+  assert.equal(plugin.version, '1.0.0');
   assert.ok(typeof plugin.description === 'string' && plugin.description.length > 0);
 });
 

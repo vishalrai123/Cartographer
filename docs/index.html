@@ -3,303 +3,425 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cartographer: let AI agents redesign your UI without breaking what already works</title>
-<meta name="description" content="Cartographer maps every interactive control of your pages into Playwright contracts and checks them after every agent turn. Works with Claude Code and Google Antigravity.">
-<meta name="color-scheme" content="light dark">
+<title>Cartographer — UI Regression Contracts for AI Agents</title>
+<meta name="description" content="Cartographer maps every interactive control on your pages into committed Playwright contracts and checks them after every agent turn. Works with Claude Code and Google Antigravity.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" type="image/png" href="assets/cartographer-icon.png">
 <style>
-:root{--bg:#f7f8fb;--surface:#fff;--surface2:#eef1f7;--text:#12161f;--muted:#4b5565;--line:#d9dee8;--accent:#0b6bcb;--accent2:#0e8f6a;--bad:#c0322b;--code:#0f1623;--codefg:#e6edf7;--radius:14px}
-@media (prefers-color-scheme:dark){:root{--bg:#0c1018;--surface:#141a26;--surface2:#1b2332;--text:#e8edf6;--muted:#a3afc2;--line:#27314a;--accent:#5aa9ff;--accent2:#3ddc97;--bad:#ff7b72;--code:#080b12;--codefg:#e6edf7}}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-a{color:var(--accent)}
-.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
-header.top{border-bottom:1px solid var(--line);background:var(--surface)}
-nav{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding:12px 0;font-size:.92rem}
-nav .brand{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--text);text-decoration:none;margin-right:auto}
-nav a{color:var(--muted);text-decoration:none}
-nav a:hover,nav a:focus-visible{color:var(--accent)}
-.hero{padding:64px 0 40px;text-align:center}
-.hero svg{width:84px;height:84px}
-h1{font-size:clamp(2rem,5vw,3.3rem);line-height:1.15;margin:16px auto 14px;max-width:18em;letter-spacing:-.02em}
-.hero p.lead{font-size:1.15rem;color:var(--muted);max-width:42em;margin:0 auto 28px}
-.pills{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0 0 30px;padding:0;list-style:none}
-.pills li{background:var(--surface2);border:1px solid var(--line);border-radius:999px;padding:4px 14px;font-size:.88rem}
-.btns{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
-.btn{display:inline-block;padding:11px 22px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid var(--accent)}
-.btn.p{background:var(--accent);color:#fff}
-@media (prefers-color-scheme:dark){.btn.p{color:#06111f}}
-.btn.s{color:var(--accent)}
-section{padding:44px 0;border-top:1px solid var(--line)}
-h2{font-size:1.75rem;margin:0 0 8px;letter-spacing:-.01em}
-h3{font-size:1.1rem;margin:0 0 6px}
-.sub{color:var(--muted);margin:0 0 24px;max-width:46em}
-.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
-.card p{margin:0;color:var(--muted);font-size:.95rem}
-.num{font-size:2rem;font-weight:800;color:var(--accent2);line-height:1.1}
-pre{background:var(--code);color:var(--codefg);border-radius:10px;padding:14px 16px;overflow-x:auto;font:.88rem/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;margin:10px 0 0}
-code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.9em;background:var(--surface2);padding:1px 6px;border-radius:5px}
-pre code{background:none;padding:0;font-size:inherit}
-.card pre{white-space:pre-wrap;overflow-wrap:anywhere}
-code{overflow-wrap:anywhere}
-.bars{display:grid;gap:14px;margin:8px 0 0}
-.bar .lbl{display:flex;justify-content:space-between;gap:10px;font-size:.93rem;margin-bottom:4px;flex-wrap:wrap}
-.bar .lbl b{font-variant-numeric:tabular-nums}
-.track{background:var(--surface2);border-radius:8px;height:22px;overflow:hidden}
-.fill{height:100%;border-radius:8px;background:var(--muted);transform-origin:left;animation:grow .9s ease-out both}
-.fill.c{background:var(--accent2)}
-@keyframes grow{from{transform:scaleX(0)}}
-.note{font-size:.88rem;color:var(--muted);margin-top:14px}
-.diagram{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;overflow-x:auto;margin:0 0 14px}
-.diagram .mermaid{min-width:560px;text-align:center}
-.wf3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:0 0 14px}
-.wf3 .diagram{margin:0}
-.wf3 .mermaid{min-width:0}
-.diagram h4{margin:0 0 8px;font-size:.95rem;color:var(--muted)}
-.mermaid:not([data-processed]){white-space:pre;text-align:left;font:.82rem/1.4 ui-monospace,Consolas,monospace;color:var(--muted)}
-table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;font-size:.94rem}
-th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
-th{background:var(--surface2);font-size:.85rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
-tr:last-child td{border-bottom:0}
-td:first-child{white-space:nowrap;font-weight:600}
-dl{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin:0}
-dl div{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 18px}
-dt{font-weight:700;color:var(--accent)}
-dd{margin:2px 0 0;color:var(--muted);font-size:.95rem}
-.install{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
-footer{border-top:1px solid var(--line);padding:30px 0 50px;text-align:center;color:var(--muted);font-size:.92rem}
-:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.skip{position:absolute;left:-999px}.skip:focus{left:10px;top:10px;background:var(--surface);padding:8px;z-index:9}
-@media (max-width:520px){.hero{padding-top:40px}td:first-child{white-space:normal}th,td{padding:8px 10px}}
+:root {
+  --bg: #0b101d;
+  --surface: #111827;
+  --surface2: #172033;
+  --text: #eef2f7;
+  --muted: #94a3b8;
+  --line: #23304a;
+  --accent: #2dd4bf;
+  --accent-ink: #041315;
+  --accent-soft: rgba(45, 212, 191, 0.12);
+  --code: #080c16;
+  --codefg: #e2e8f0;
+  --radius: 14px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f6f8fb;
+    --surface: #ffffff;
+    --surface2: #eef2f7;
+    --text: #0f172a;
+    --muted: #475569;
+    --line: #d6deea;
+    --accent: #0f766e;
+    --accent-ink: #ffffff;
+    --accent-soft: rgba(15, 118, 110, 0.1);
+    --code: #0e1424;
+    --codefg: #e2e8f0;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { animation: none !important; transition: none !important; }
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); text-underline-offset: 3px; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+/* Header */
+header.top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  backdrop-filter: blur(12px);
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 12px 0;
+  font-size: 0.92rem;
+}
+nav .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  text-decoration: none;
+  margin-right: auto;
+}
+nav .brand img { width: 28px; height: 28px; border-radius: 6px; display: block; }
+nav a { color: var(--muted); text-decoration: none; transition: color 0.15s ease; }
+nav a:hover, nav a:focus-visible { color: var(--accent); }
+
+/* Hero */
+.hero {
+  padding: 72px 0 60px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.hero .logo-lockup {
+  width: 156px;
+  height: auto;
+  border-radius: 16px;
+  margin-bottom: 24px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(45, 212, 191, 0.18);
+}
+.badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+.badge-row li {
+  background: var(--surface2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+.badge-row li.ver {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+}
+h1 {
+  font-size: clamp(2.1rem, 4.8vw, 3.4rem);
+  line-height: 1.1;
+  margin: 0 0 18px;
+  max-width: 16.5em;
+  letter-spacing: -0.025em;
+}
+.hero p.lead {
+  font-size: 1.12rem;
+  color: var(--muted);
+  max-width: 40em;
+  margin: 0 0 32px;
+}
+.btns { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 12px 24px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 0.96rem;
+  text-decoration: none;
+  border: 1px solid var(--accent);
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+.btn:hover { transform: translateY(-1px); opacity: 0.94; }
+.btn:active { transform: translateY(0); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); }
+.btn.secondary { color: var(--accent); background: transparent; }
+
+/* Sections */
+section { padding: 56px 0; border-top: 1px solid var(--line); }
+h2 { font-size: 1.85rem; margin: 0 0 8px; letter-spacing: -0.02em; }
+h3 { font-size: 1.08rem; margin: 0 0 8px; }
+.sub { color: var(--muted); margin: 0 0 28px; max-width: 48em; }
+
+/* Cards & Grids */
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.install { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 20px;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.card p { margin: 0; color: var(--muted); font-size: 0.94rem; }
+.num {
+  font-size: 2.1rem;
+  font-weight: 800;
+  color: var(--accent);
+  line-height: 1.1;
+  margin-bottom: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Code */
+pre {
+  background: var(--code);
+  color: var(--codefg);
+  border-radius: 10px;
+  padding: 14px 16px;
+  overflow-x: auto;
+  font: 0.86rem/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
+  margin: 10px 0 0;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+}
+code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.89em;
+  background: var(--surface2);
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+pre code { background: none; padding: 0; font-size: inherit; }
+.note { font-size: 0.88rem; color: var(--muted); margin: 12px 0 0; }
+
+/* Diagrams */
+.diagram-frame {
+  display: block;
+  background: #0e1424;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px;
+  margin: 0 0 24px;
+  overflow: hidden;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+  text-decoration: none;
+}
+.diagram-frame:hover { border-color: var(--accent); transform: translateY(-2px); }
+.diagram-frame img { width: 100%; height: auto; display: block; border-radius: 8px; }
+.diagram-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 28px 0 10px;
+  flex-wrap: wrap;
+}
+.diagram-head h3 { margin: 0; }
+.diagram-head a { font-size: 0.88rem; font-weight: 500; text-decoration: none; }
+.diagram-head a:hover { text-decoration: underline; }
+
+/* Tables */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  font-size: 0.94rem;
+}
+th, td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: var(--surface2); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+tr:last-child td { border-bottom: 0; }
+td:first-child { white-space: nowrap; font-weight: 600; }
+
+/* Definitions */
+dl { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin: 0; }
+dl div { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
+dt { font-weight: 700; color: var(--accent); }
+dd { margin: 4px 0 0; color: var(--muted); font-size: 0.94rem; }
+
+footer { border-top: 1px solid var(--line); padding: 36px 0 56px; text-align: center; color: var(--muted); font-size: 0.9rem; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.skip { position: absolute; left: -9999px; }
+.skip:focus { left: 12px; top: 12px; background: var(--surface); padding: 8px 12px; z-index: 30; border-radius: 8px; }
+@media (max-width: 600px) {
+  .hero { padding: 48px 0 40px; }
+  td:first-child { white-space: normal; }
+  th, td { padding: 9px 12px; }
+}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="top"><div class="wrap"><nav aria-label="Primary">
-<a class="brand" href="#top"><svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><use href="#mark"/></svg>Cartographer</a>
-<a href="#install">Install</a><a href="#tokens">Tokens</a><a href="#how">How it works</a><a href="#checks">Checks</a><a href="#defs">Definitions</a><a href="#support">Supports</a><a href="#built">Built</a>
-<a href="https://github.com/vishalrai123/Cartographer">GitHub</a>
-</nav></div></header>
 
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-<g id="mark"><circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="3" opacity=".35"/><circle cx="32" cy="32" r="28" fill="none" stroke="#0e8f6a" stroke-width="3" stroke-dasharray="44 132" stroke-linecap="round"/><path d="M32 12l7 20-7 20-7-20z" fill="#0b6bcb"/><path d="M32 12l7 20H25z" fill="#5aa9ff"/><circle cx="32" cy="32" r="3.5" fill="#fff" stroke="#0b6bcb" stroke-width="2"/></g>
-</defs></svg>
+<header class="top">
+  <div class="wrap">
+    <nav aria-label="Primary">
+      <a class="brand" href="#top"><img src="assets/cartographer-icon.png" alt="">Cartographer</a>
+      <a href="#install">Install</a>
+      <a href="#tokens">Tokens</a>
+      <a href="#how">Architecture</a>
+      <a href="#checks">Checks</a>
+      <a href="#defs">Definitions</a>
+      <a href="#support">Support</a>
+      <a href="https://github.com/vishalrai123/Cartographer">GitHub</a>
+    </nav>
+  </div>
+</header>
 
 <main id="main">
-<div class="wrap" id="top">
-<div class="hero">
-<svg viewBox="0 0 64 64" role="img" aria-label="Cartographer compass mark" style="color:var(--text)"><use href="#mark"/></svg>
-<h1>Let AI agents redesign your UI without breaking what already works.</h1>
-<p class="lead">Cartographer maps every interactive control on your pages into committed Playwright contracts. After each agent turn that edits UI files, it re-checks only the affected pages. If something broke, it hands the agent a short delta and the agent fixes it in the same turn.</p>
-<ul class="pills"><li>Claude Code</li><li>Google Antigravity</li><li>npm CLI</li><li>GitHub Actions</li></ul>
-<div class="btns"><a class="btn p" href="#install">Install in a minute</a><a class="btn s" href="#tokens">See the token savings</a></div>
-</div>
+  <div class="wrap" id="top">
+    <div class="hero">
+      <img class="logo-lockup" src="assets/cartographer-logo.png" alt="Cartographer">
+      <ul class="badge-row">
+        <li class="ver">v1.0.0</li>
+        <li>Claude Code</li>
+        <li>Google Antigravity</li>
+        <li>npm CLI</li>
+        <li>GitHub Actions</li>
+      </ul>
+      <h1>Let AI agents redesign your UI without breaking what already works.</h1>
+      <p class="lead">Cartographer maps every interactive control on your pages into committed Playwright contracts. After each agent turn that edits UI files, it re-checks only the affected routes and returns a compact delta so regressions are fixed immediately.</p>
+      <div class="btns">
+        <a class="btn primary" href="#install">Install Cartographer</a>
+        <a class="btn secondary" href="#how">Explore architecture</a>
+      </div>
+    </div>
 
-<section id="install" aria-labelledby="h-install">
-<h2 id="h-install">Install it your way</h2>
-<p class="sub">One plugin, three install paths. Pick the one that matches your agent.</p>
-<div class="install">
-<div class="card"><h3>Claude Code</h3>
-<pre><code>/plugin marketplace add vishalrai123/Cartographer
+    <section id="install" aria-labelledby="h-install">
+      <h2 id="h-install">Install</h2>
+      <p class="sub">One plugin, three install paths. Pick the one that matches your workflow.</p>
+      <div class="install">
+        <div class="card">
+          <h3>Claude Code</h3>
+          <pre><code>/plugin marketplace add vishalrai123/Cartographer
 /plugin install cartographer@cartographer</code></pre>
-<p class="note">Or from the shell:</p>
-<pre><code>claude plugin install cartographer --marketplace vishalrai123/Cartographer</code></pre></div>
-<div class="card"><h3>Google Antigravity</h3>
-<pre><code>agy plugin install https://github.com/vishalrai123/Cartographer</code></pre>
-<p class="note">Or place the folder in <code>~/.gemini/config/plugins/cartographer</code>.</p></div>
-<div class="card"><h3>npm</h3>
-<pre><code>npm install -g github:vishalrai123/Cartographer
-# or from GitHub Packages
-npm install -g @vishalrai123/cartographer
-
+          <p class="note">Or from the terminal:</p>
+          <pre><code>claude plugin install cartographer --marketplace vishalrai123/Cartographer</code></pre>
+        </div>
+        <div class="card">
+          <h3>Google Antigravity</h3>
+          <pre><code>agy plugin install https://github.com/vishalrai123/Cartographer</code></pre>
+          <p class="note">Or clone into <code>~/.gemini/config/plugins/cartographer</code> and restart Antigravity.</p>
+        </div>
+        <div class="card">
+          <h3>npm CLI</h3>
+          <pre><code>npm install -g github:vishalrai123/Cartographer
 cartographer install claude
-cartographer install antigravity</code></pre></div>
-</div>
-<p class="note">Then run <code>/cartographer:map</code> once (Antigravity: <code>/map</code>). From there, <code>/cartographer:guard &lt;task&gt;</code> (Antigravity: <code>/guard</code>) wraps any design task, and the automatic gate checks every turn.</p>
-</section>
+cartographer install antigravity</code></pre>
+          <p class="note">Also published on GitHub Packages as <code>@vishalrai123/cartographer</code>.</p>
+        </div>
+      </div>
+      <p class="note">Run <code>/cartographer:map</code> (Antigravity: <code>/map</code>) once per project. Use <code>/cartographer:guard &lt;task&gt;</code> (<code>/guard</code>) for planned redesigns; the automatic gate checks every other UI edit.</p>
+    </section>
 
-<section id="tokens" aria-labelledby="h-tokens">
-<h2 id="h-tokens">Why it saves tokens</h2>
-<p class="sub">The agent never reads contracts or test code, and a failing check costs a few hundred tokens instead of images and logs. Measured on the bundled demo app.</p>
-<div class="card">
-<h3>Tokens the agent spends to learn "what broke" (16 regressions, 2 viewports)</h3>
-<div class="bars" role="img" aria-label="Bar chart: screenshots about 7200 tokens, raw Playwright output about 1970, Cartographer delta about 420, pass notice about 15">
-<div class="bar"><div class="lbl"><span>Screenshots: 4 page states × 2 widths</span><b>≈ 7,200</b></div><div class="track"><div class="fill" style="width:100%"></div></div></div>
-<div class="bar"><div class="lbl"><span>Raw Playwright output (7.9 KB)</span><b>≈ 1,970</b></div><div class="track"><div class="fill" style="width:27.4%"></div></div></div>
-<div class="bar"><div class="lbl"><span>Cartographer delta (1.7 KB)</span><b>≈ 420</b></div><div class="track"><div class="fill c" style="width:5.8%"></div></div></div>
-<div class="bar"><div class="lbl"><span>Cartographer pass notice</span><b>≈ 15</b></div><div class="track"><div class="fill c" style="width:.8%"></div></div></div>
-</div>
-<p class="note">Measured on the bundled demo app. A 1280×800 screenshot costs about 1.4k tokens (image tokens ≈ width × height / 750), and it still cannot tell that a button is covered or no longer does anything.</p>
-</div>
-<div class="grid" style="margin-top:16px">
-<div class="card"><div class="num">0</div><h3>contract tokens read</h3><p>4 contracts = 18.6 KB (~4.7k tokens) stay on disk. The agent never loads them.</p></div>
-<div class="card"><div class="num">1</div><h3>turn to catch it</h3><p>Regressions surface in the turn that caused them, so there is no later debugging session to rediscover what broke.</p></div>
-<div class="card"><div class="num">only</div><h3>affected pages</h3><p>Scoping follows the import graph from the edited files, so the agent never explores the repo to decide what to test.</p></div>
-<div class="card"><div class="num">0</div><h3>agent tokens in CI</h3><p>Contracts are committed, so the same checks run in GitHub Actions as a normal Playwright test.</p></div>
-</div>
-</section>
+    <section id="tokens" aria-labelledby="h-tokens">
+      <h2 id="h-tokens">Why it saves tokens</h2>
+      <p class="sub">Contracts and test runners live outside the context window. Failing checks return a few hundred tokens instead of screenshots and raw Playwright logs.</p>
+      <div class="diagram-frame">
+        <img src="diagrams/token-savings.svg" alt="Bar chart comparing verification token cost: screenshots 7200, raw Playwright output 1970, Cartographer delta 420, pass notice 15">
+      </div>
+      <div class="grid">
+        <div class="card"><div class="num">0</div><h3>Contract tokens read</h3><p>4 contracts (18.6 KB, ~4.7k tokens) stay on disk and in git. Agents never load them.</p></div>
+        <div class="card"><div class="num">1</div><h3>Turn to catch regressions</h3><p>Issues surface while the agent still holds the edit context, avoiding later debugging sessions.</p></div>
+        <div class="card"><div class="num">94%</div><h3>Fewer tokens than screenshots</h3><p>420-token delta vs. 7,200 tokens of multi-viewport screenshots on the bundled demo app.</p></div>
+        <div class="card"><div class="num">0</div><h3>Agent tokens in CI</h3><p>Committed contracts run as a normal Playwright suite inside GitHub Actions.</p></div>
+      </div>
+    </section>
 
-<section id="how" aria-labelledby="h-how">
-<h2 id="h-how">How it works</h2>
-<p class="sub">It works with any design skill or prompt (impeccable, taste-skill, archify, plain instructions). It does not change how the agent designs. It checks the result.</p>
+    <section id="how" aria-labelledby="h-how">
+      <h2 id="h-how">How it works</h2>
+      <p class="sub">Works alongside any design skill or prompt. Cartographer never dictates styling — it verifies that every interactive control still exists, stays clickable, and performs its job.</p>
 
-<h3>Architecture</h3>
-<div class="diagram"><pre class="mermaid">
-flowchart TB
-  subgraph AG["AI agent: Claude Code or Antigravity"]
-    direction LR
-    SK["Skills: map, guard"]
-    ED["File edits: edit tools and shell"]
-  end
-  subgraph PL["Cartographer plugin"]
-    direction LR
-    TR["track hook: records edited UI files"]
-    GT["gate hook: runs when the agent stops"]
-    SC["scope: import graph to routes"]
-    RN["runner: check, update, delta"]
-  end
-  subgraph PR["Your project, committed"]
-    direction LR
-    EN["Playwright engine"]
-    CT["Contracts: controls, ARIA, recorded API data"]
-  end
-  ST[(".cartographer/ run state")]
-  BR["Chromium, desktop and mobile"]
-  APP["Your dev server"]
-  CI["CI runs the same test"]
-  ED --> TR --> ST
-  SK --> RN
-  GT --> ST
-  GT --> SC --> RN --> EN
-  EN --> BR --> APP
-  EN <--> CT
-  CT --> CI
-  GT -. "pass notice or blocking delta" .-> AG
-</pre></div>
+      <div class="diagram-head">
+        <h3>System architecture</h3>
+        <a href="diagrams/architecture.html">Open interactive view →</a>
+      </div>
+      <a class="diagram-frame" href="diagrams/architecture.html">
+        <img src="diagrams/architecture.svg" alt="Cartographer system architecture diagram">
+      </a>
 
-<h3>Workflow: map, guard, automatic gate</h3>
-<div class="wf3">
-<div class="diagram"><h4>map, once per project</h4><pre class="mermaid">
-flowchart TB
-  M1["Setup"] --> M2["Pick routes"] --> M3["Capture contracts"] --> M4["Propose tabs, menus, dialogs"] --> M5["Capture states, commit"]
-</pre></div>
-<div class="diagram"><h4>guard: a planned change</h4><pre class="mermaid">
-flowchart TB
-  G1["Scope the task's files"] --> G2["Capture missing contracts"] --> G3["Allow list: requested removals"] --> G4["Do the task, any design skill"] --> G5{"Check"}
-  G5 -- "delta" --> G6["Fix what the delta names"] --> G5
-  G5 -- "clean" --> G7["Re-lock: new baseline"]
-</pre></div>
-<div class="diagram"><h4>automatic gate, every turn</h4><pre class="mermaid">
-flowchart TB
-  A1["Edits tracked"] --> A2["Agent stops"] --> A3{"Check"}
-  A3 -- "pass" --> A4["Notice"]
-  A3 -- "broke" --> A5["Block: delta"] --> A2
-  A3 -- "no run" --> A6["Not checked"]
-</pre></div>
-</div>
+      <div class="diagram-head">
+        <h3>Workflows: map, guard, and automatic gate</h3>
+        <a href="diagrams/workflow.html">Open interactive view →</a>
+      </div>
+      <a class="diagram-frame" href="diagrams/workflow.html">
+        <img src="diagrams/workflow.svg" alt="Cartographer workflow diagram">
+      </a>
 
-<h3>One agent turn, checked</h3>
-<div class="diagram"><pre class="mermaid">
-sequenceDiagram
-  actor U as You
-  participant A as Agent
-  participant T as track hook
-  participant G as gate hook
-  participant S as scope
-  participant P as Playwright
-  U->>A: restyle the header
-  A->>T: edit HeaderNav.tsx
-  A->>G: finishes (Stop)
-  G->>S: which pages does HeaderNav.tsx reach?
-  S-->>G: route / (root@default.json)
-  G->>P: check / at 1280 and 390
-  P-->>G: 16 x OBSCURED, covered by div.glow
-  G-->>A: blocked, delta of about 420 tokens
-  A->>T: add pointer-events none to the glow
-  A->>G: finishes (Stop)
-  G->>P: re-check /
-  P-->>G: no regressions
-  G-->>A: 1 route(s) checked, no regressions
-  A-->>U: done
-</pre></div>
-</section>
+      <div class="diagram-head">
+        <h3>One agent turn, checked end to end</h3>
+        <a href="diagrams/turn-sequence.html">Open interactive view →</a>
+      </div>
+      <a class="diagram-frame" href="diagrams/turn-sequence.html">
+        <img src="diagrams/turn-sequence.svg" alt="Sequence diagram of a single agent turn">
+      </a>
+    </section>
 
-<section id="checks" aria-labelledby="h-checks">
-<h2 id="h-checks">What it checks</h2>
-<p class="sub">Per page, per state (tabs, menus and dialogs opened by click steps), at desktop 1280px and mobile 390px: every control's role and accessible name, visibility, size, enabled state, whether something covers it, what a click does, the ARIA snapshot and page errors. Click effects are probed in an isolated context with non-GET requests faked, so nothing destructive runs.</p>
-<table>
-<thead><tr><th>Code</th><th>Meaning</th></tr></thead>
-<tbody>
-<tr><td>REMOVED</td><td>A locked control is gone from the page.</td></tr>
-<tr><td>RENAMED</td><td>The control exists but its accessible name changed.</td></tr>
-<tr><td>HIDDEN</td><td>The control is no longer visible.</td></tr>
-<tr><td>ZERO_SIZE</td><td>The control has collapsed to no width or height.</td></tr>
-<tr><td>DISABLED</td><td>The control is now disabled.</td></tr>
-<tr><td>OBSCURED</td><td>Another element covers the control, so a user cannot click it.</td></tr>
-<tr><td>EFFECT_LOST</td><td>Clicking used to navigate, call the network or change the DOM, and now does nothing.</td></tr>
-<tr><td>EFFECT_CHANGED</td><td>Clicking now does something different from the contract.</td></tr>
-<tr><td>ARIA_DIFF</td><td>The page's ARIA snapshot differs from the contract.</td></tr>
-<tr><td>PAGE_ERROR</td><td>The page threw an error while loading or interacting.</td></tr>
-</tbody></table>
-</section>
+    <section id="checks" aria-labelledby="h-checks">
+      <h2 id="h-checks">What it checks</h2>
+      <p class="sub">Per page, per state (tabs, menus, dialogs), at desktop 1280px and mobile 390px. Mutating network calls are answered locally so mapping never submits or deletes real data.</p>
+      <table>
+        <thead><tr><th>Code</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>REMOVED</code></td><td>A locked control is gone from the page.</td></tr>
+          <tr><td><code>RENAMED</code></td><td>The control exists, but its accessible name changed.</td></tr>
+          <tr><td><code>HIDDEN</code></td><td>Present in the DOM but no longer visible.</td></tr>
+          <tr><td><code>ZERO_SIZE</code></td><td>Collapsed to zero width or height.</td></tr>
+          <tr><td><code>DISABLED</code></td><td>Became disabled.</td></tr>
+          <tr><td><code>OBSCURED</code></td><td>Covered by another element, blocking clicks.</td></tr>
+          <tr><td><code>EFFECT_LOST</code></td><td>Clicking no longer navigates, calls the network, or updates the DOM.</td></tr>
+          <tr><td><code>EFFECT_CHANGED</code></td><td>Clicking now does something different from the contract.</td></tr>
+          <tr><td><code>ARIA_DIFF</code></td><td>Accessibility snapshot differs (warns unless <code>aria: "gate"</code>).</td></tr>
+          <tr><td><code>PAGE_ERROR</code></td><td>Page threw an error or returned HTTP 400+.</td></tr>
+        </tbody>
+      </table>
+    </section>
 
-<section id="defs" aria-labelledby="h-defs">
-<h2 id="h-defs">Definitions</h2>
-<dl>
-<div><dt>Contract</dt><dd>A committed JSON file, <code>tests/cartographer/contracts/&lt;route&gt;@&lt;state&gt;.json</code>, listing the controls of one page in one state and how each should behave.</dd></div>
-<div><dt>Route</dt><dd>A page of your app. Auto-detected for Next.js App Router, or set with <code>routes</code>/<code>pages</code> in the config.</dd></div>
-<div><dt>State</dt><dd>A variant of a page reached by click steps: a tab, a menu, an open dialog.</dd></div>
-<div><dt>Scope</dt><dd>The set of pages and states an edited file reaches through the project's reverse import graph. Everything else is ignored.</dd></div>
-<div><dt>Gate</dt><dd>The Stop hook that runs the check after every turn that edited UI files and returns a pass notice, a blocking delta or a "not checked" notice.</dd></div>
-<div><dt>Delta</dt><dd>The compact report of what broke, one line per control with a reason code.</dd></div>
-<div><dt>Guard</dt><dd><code>/guard &lt;task&gt;</code>: wraps a design task with scoping, an allow list, the check-and-fix loop and a final re-lock.</dd></div>
-<div><dt>Allow list</dt><dd><code>.cartographer/allow.json</code>: removals and renames the task explicitly asks for, so they are not reported as regressions.</dd></div>
-<div><dt>Re-lock</dt><dd>Updating contracts after a clean check so the new design becomes the baseline.</dd></div>
-</dl>
-</section>
+    <section id="defs" aria-labelledby="h-defs">
+      <h2 id="h-defs">Definitions</h2>
+      <dl>
+        <div><dt>Contract</dt><dd>Committed JSON at <code>tests/cartographer/contracts/&lt;route&gt;@&lt;state&gt;.json</code> capturing controls, effects, ARIA snapshots, and recorded API responses.</dd></div>
+        <div><dt>Route</dt><dd>A page URL such as <code>/pricing</code>. Auto-detected for Next.js App Router, or declared in <code>routes</code> / <code>pages</code>.</dd></div>
+        <div><dt>State</dt><dd>A page variant reached by steps from load (tabs, menus, dialogs). <code>default</code> is the initial load.</dd></div>
+        <div><dt>Scope</dt><dd>Routes and states reachable from edited files via the reverse import graph.</dd></div>
+        <div><dt>Gate</dt><dd>The Stop hook that checks reached routes and returns a pass notice, a blocking delta, or "not checked".</dd></div>
+        <div><dt>Delta</dt><dd>Compact one-line-per-control regression list returned to the agent.</dd></div>
+        <div><dt>Guard</dt><dd><code>/guard &lt;task&gt;</code> — wraps a planned redesign with scoping, an allow list, check-and-fix, and final re-lock.</dd></div>
+        <div><dt>Allow list</dt><dd><code>.cartographer/allow.json</code> — intended removals or renames approved up front for the current task.</dd></div>
+        <div><dt>Re-lock</dt><dd>Re-capturing contracts after an approved change so the new design becomes the baseline.</dd></div>
+      </dl>
+    </section>
 
-<section id="support" aria-labelledby="h-support">
-<h2 id="h-support">What it supports</h2>
-<table>
-<tbody>
-<tr><td>Agents</td><td>Claude Code, Google Antigravity, and any agent or CI through the npm CLI or a plain Playwright test.</td></tr>
-<tr><td>Frameworks</td><td>Next.js App Router routes auto-detected. Any web app (React, Vue, Svelte, Astro, Vite, plain HTML) through <code>routes</code>/<code>pages</code> config.</td></tr>
-<tr><td>File types tracked</td><td><code>.tsx .jsx .ts .js .mjs .vue .svelte .astro .css .scss .sass .less .html .mdx</code></td></tr>
-<tr><td>Data modes</td><td><code>har</code> (recorded API data replayed), <code>demo</code> (your app's own demo mode via env), <code>live</code>.</td></tr>
-<tr><td>Logged-in pages</td><td>Playwright <code>auth.storageState</code>.</td></tr>
-<tr><td>Viewports</td><td>Desktop 1280px and mobile 390px, every check.</td></tr>
-<tr><td>Requires</td><td>Node 20 or newer, Playwright with Chromium.</td></tr>
-</tbody></table>
-</section>
-
-<section id="built" aria-labelledby="h-built">
-<h2 id="h-built">How it's built</h2>
-<div class="grid">
-<div class="card"><h3>No runtime dependencies</h3><p>Plain Node scripts plus Playwright, which your project already uses.</p></div>
-<div class="card"><h3>Engine lives in your repo</h3><p><code>setup.mjs</code> copies the Playwright engine into <code>tests/cartographer/</code> and adds <code>playwright.cartographer.config.mjs</code> and a <code>.gitignore</code> entry, then prints a ready GitHub Actions job.</p></div>
-<div class="card"><h3>Two hooks</h3><p><code>track</code> records edited UI files after Edit, Write, MultiEdit and NotebookEdit, and detects shell edits through <code>git status</code>. <code>gate</code> runs on Stop and SubagentStop. Antigravity uses the <code>agy.mjs</code> adapter.</p></div>
-<div class="card"><h3>Import-graph scoping</h3><p><code>scope.mjs</code> builds a reverse import graph and maps edited files to routes, so only affected pages are checked.</p></div>
-<div class="card"><h3>Deterministic data</h3><p>Scrubbed HAR recordings replay API responses, so a check gives the same answer every run.</p></div>
-<div class="card"><h3>Fail-safe results</h3><p>Exit 0 pass, 1 regressions, 2 not checked. A dev server that is down or a missing contract is reported as "not checked", never as a pass. A file lock keeps concurrent runs apart.</p></div>
-</div>
-</section>
-</div>
+    <section id="support" aria-labelledby="h-support">
+      <h2 id="h-support">What it supports</h2>
+      <table>
+        <tbody>
+          <tr><td>Agents</td><td>Claude Code, Google Antigravity, and any agent or CI via CLI / Playwright.</td></tr>
+          <tr><td>Frameworks</td><td>Next.js App Router (auto-detected); React, Vue, Svelte, Astro, Vite, and plain HTML via config.</td></tr>
+          <tr><td>File types</td><td><code>.tsx .jsx .ts .js .mjs .vue .svelte .astro .css .scss .sass .less .html .mdx</code></td></tr>
+          <tr><td>Data modes</td><td><code>har</code> (replayed API data), <code>demo</code> (via <code>env</code>), and <code>live</code>.</td></tr>
+          <tr><td>Auth</td><td>Playwright <code>auth.storageState</code> for logged-in routes.</td></tr>
+          <tr><td>Viewports</td><td>Desktop 1280×800 and mobile 390×844 by default (configurable).</td></tr>
+          <tr><td>Runtime</td><td>Node.js 20+ and Playwright with Chromium.</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
 </main>
 
-<footer><div class="wrap">
-<p>Cartographer is open source. <a href="https://github.com/vishalrai123/Cartographer">github.com/vishalrai123/Cartographer</a></p>
-</div></footer>
-
-<script type="module">
-import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
-const dark = matchMedia('(prefers-color-scheme: dark)').matches;
-const tv = dark
-  ? {background:'#141a26', primaryColor:'#1b2332', primaryTextColor:'#e8edf6', primaryBorderColor:'#5aa9ff', secondaryColor:'#16202e', tertiaryColor:'#141a26', lineColor:'#a3afc2', textColor:'#e8edf6', clusterBkg:'#10151f', clusterBorder:'#27314a', edgeLabelBackground:'#141a26', actorBkg:'#1b2332', actorBorder:'#5aa9ff', actorTextColor:'#e8edf6', signalColor:'#a3afc2', signalTextColor:'#e8edf6', noteBkgColor:'#1b2332', noteTextColor:'#e8edf6', fontSize:'15px'}
-  : {background:'#ffffff', primaryColor:'#eef4ff', primaryTextColor:'#12161f', primaryBorderColor:'#0b6bcb', secondaryColor:'#f3f6fb', tertiaryColor:'#ffffff', lineColor:'#4b5565', textColor:'#12161f', clusterBkg:'#f7f8fb', clusterBorder:'#d9dee8', edgeLabelBackground:'#ffffff', actorBkg:'#eef4ff', actorBorder:'#0b6bcb', actorTextColor:'#12161f', signalColor:'#4b5565', signalTextColor:'#12161f', noteBkgColor:'#eef4ff', noteTextColor:'#12161f', fontSize:'15px'};
-mermaid.initialize({startOnLoad:false, theme:'base', themeVariables:tv, securityLevel:'strict', flowchart:{htmlLabels:true, useMaxWidth:true, nodeSpacing:28, rankSpacing:40}, sequence:{useMaxWidth:true}});
-await mermaid.run({querySelector:'.mermaid'});
-</script>
+<footer>
+  <div class="wrap">
+    <p>Cartographer v1.0.0 · MIT License · <a href="https://github.com/vishalrai123/Cartographer">github.com/vishalrai123/Cartographer</a></p>
+  </div>
+</footer>
 </body>
 </html>

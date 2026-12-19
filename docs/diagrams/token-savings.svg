@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 310" width="880" height="310" role="img" aria-label="Tokens the agent reads to verify one UI change on the demo app">
+  <defs>
+    <style>
+      .bg { fill: #0e1424; }
+      .card { fill: #141c30; stroke: #24304d; stroke-width: 1; }
+      .title { font: 700 17px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #f1f5f9; }
+      .subtitle { font: 400 12.5px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #94a3b8; }
+      .label { font: 500 13px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #e2e8f0; }
+      .sub { font: 400 11px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #64748b; }
+      .val { font: 700 13px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace; fill: #e2e8f0; }
+      .val-accent { font: 700 13px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace; fill: #2dd4bf; }
+      .track { fill: #1e2942; }
+      .bar-muted { fill: #475569; }
+      .bar-warn { fill: #64748b; }
+      .bar-accent { fill: #2dd4bf; }
+      .grid { stroke: #1e2942; stroke-width: 1; }
+      .axis { font: 400 11px/1 ui-monospace, SFMono-Regular, Consolas, monospace; fill: #64748b; }
+      .pill { fill: #0f2d2e; stroke: #1f6b64; stroke-width: 1; }
+      .pill-text { font: 600 11px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #2dd4bf; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="880" height="310" rx="14"/>
+  <rect class="card" x="1" y="1" width="878" height="308" rx="13"/>
+
+  <!-- Header -->
+  <text class="title" x="32" y="42">Tokens read by the agent to verify one UI change</text>
+  <text class="subtitle" x="32" y="64">Measured on the bundled demo app (16 regressions across 2 viewports; tokens &#8776; chars / 4)</text>
+
+  <!-- Summary badge -->
+  <rect class="pill" x="708" y="28" width="140" height="28" rx="14"/>
+  <text class="pill-text" x="778" y="46" text-anchor="middle">94% fewer tokens</text>
+
+  <!-- Vertical gridlines (plot x: 270..780, width=510 for 8000 tokens) -->
+  <line class="grid" x1="270" y1="88" x2="270" y2="256"/>
+  <line class="grid" x1="397.5" y1="88" x2="397.5" y2="256"/>
+  <line class="grid" x1="525" y1="88" x2="525" y2="256"/>
+  <line class="grid" x1="652.5" y1="88" x2="652.5" y2="256"/>
+  <line class="grid" x1="780" y1="88" x2="780" y2="256"/>
+
+  <!-- Row 1: Screenshots (7200 / 8000 = 90% => 459px) -->
+  <text class="label" x="32" y="109">Screenshots</text>
+  <text class="sub" x="32" y="125">4 page states &#215; 2 widths</text>
+  <rect class="track" x="270" y="96" width="510" height="28" rx="6"/>
+  <rect class="bar-muted" x="270" y="96" width="459" height="28" rx="6"/>
+  <text class="val" x="740" y="115">7,200</text>
+
+  <!-- Row 2: Raw Playwright output (1970 / 8000 = 24.625% => 125.6px) -->
+  <text class="label" x="32" y="152">Raw Playwright output</text>
+  <text class="sub" x="32" y="168">7.9 KB full log + traces</text>
+  <rect class="track" x="270" y="139" width="510" height="28" rx="6"/>
+  <rect class="bar-warn" x="270" y="139" width="126" height="28" rx="6"/>
+  <text class="val" x="408" y="158">1,970</text>
+
+  <!-- Row 3: Cartographer delta (420 / 8000 = 5.25% => 26.8px) -->
+  <text class="label" x="32" y="195">Cartographer delta</text>
+  <text class="sub" x="32" y="211">16 regressions (1.7 KB)</text>
+  <rect class="track" x="270" y="182" width="510" height="28" rx="6"/>
+  <rect class="bar-accent" x="270" y="182" width="27" height="28" rx="6"/>
+  <text class="val-accent" x="309" y="201">420</text>
+
+  <!-- Row 4: Cartographer pass notice (15 / 8000 => 4px min visible) -->
+  <text class="label" x="32" y="238">Cartographer pass notice</text>
+  <text class="sub" x="32" y="254">1 route(s) checked, clean</text>
+  <rect class="track" x="270" y="225" width="510" height="28" rx="6"/>
+  <rect class="bar-accent" x="270" y="225" width="5" height="28" rx="2.5"/>
+  <text class="val-accent" x="287" y="244">15</text>
+
+  <!-- X-axis ticks -->
+  <text class="axis" x="270" y="274" text-anchor="middle">0</text>
+  <text class="axis" x="397.5" y="274" text-anchor="middle">2,000</text>
+  <text class="axis" x="525" y="274" text-anchor="middle">4,000</text>
+  <text class="axis" x="652.5" y="274" text-anchor="middle">6,000</text>
+  <text class="axis" x="780" y="274" text-anchor="middle">8,000 tokens</text>
+
+  <!-- Footer note -->
+  <text class="sub" x="32" y="294">Contracts behind that check (18.6 KB, &#8776; 4,700 tokens) remain on disk and never enter the agent context window.</text>
+</svg>
